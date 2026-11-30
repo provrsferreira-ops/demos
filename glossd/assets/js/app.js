@@ -253,7 +253,7 @@ const Admin = {
       <div class="lbl">Studio photos</div><div class="grid" data-out><span class="small">None yet</span></div>
       <div class="acts">
         <button class="btn sec sm" data-dlin>${ICON.dl} Download originals</button>
-        <label class="btn pri sm">${ICON.plus} Upload studio photos<input type="file" accept="image/*" multiple hidden data-up></label>
+        <label class="btn pri sm">${ICON.plus} Upload studio photos<input type="file" accept="image/*" multiple hidden data-upload></label>
         ${c.status === 'awaiting_payment' ? '<button class="btn sec sm" data-st="received">Mark paid</button>' : ''}
         ${c.status === 'received' ? '<button class="btn sec sm" data-st="in_studio">Mark in studio</button>' : ''}
         ${c.status !== 'ready' ? '<button class="btn ok sm" data-st="ready">Mark ready</button>' : ''}
@@ -280,7 +280,7 @@ const Admin = {
       const { error } = await sb.from('glossd_cars').update({ status: t.dataset.st }).eq('id', x.c.id); toast(error ? 'Could not update' : 'Updated'); this.load();
     });
     el.addEventListener('change', async e => {
-      const inp = e.target.closest('[data-up]'); if (!inp) return; const x = ctx(inp); if (!x) return;
+      const inp = e.target.closest('[data-upload]'); if (!inp) return; const x = ctx(inp); if (!x) return;
       const fs = [...inp.files]; if (!fs.length) return; let n = (await listFiles(x.base + '/out')).length, ok = 0;
       toast(`Uploading ${fs.length} photo${fs.length > 1 ? 's' : ''}…`);
       for (const fl of fs) { n++; const ext = ((fl.name.split('.').pop() || 'jpg').toLowerCase()).replace(/[^a-z0-9]/g, '') || 'jpg';
