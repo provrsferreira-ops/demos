@@ -512,3 +512,10 @@ footer.ft{background:var(--ink);color:#AEB7CB;padding:70px 0 34px;font-size:14.5
 @keyframes swapin{from{opacity:.25}to{opacity:1}}
 .sw-inbox{min-height:330px}
 @media(max-width:980px){.sw-inbox{min-height:300px}}
+/* cleaner primary buttons: solid blue, shine only on hover */
+.btn.pri{background:var(--blue)}
+.btn.pri:hover{background:var(--blue2)}
+.btn.pri::after{animation:none;left:-70%;opacity:0;transition:left .7s ease,opacity .2s}
+.btn.pri:hover::after{left:140%;opacity:1}
+.btn.pri{box-shadow:0 8px 20px rgba(35,80,240,.28)}
+.btn.pri.lg{animation:none;box-shadow:0 12px 28px rgba(35,80,240,.32)}
