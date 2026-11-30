@@ -3,6 +3,7 @@ window.GLOSSD = {
   wa: '351917261141',
   email: '', // business email (optional), e.g. hello@yourdomain
   // Paste the Stripe Payment Links here when they exist. Empty = buttons fall back to WhatsApp.
+  calendly: '', // paste your Calendly link here, e.g. https://calendly.com/yourname/15min
   stripe: { test: 'https://buy.stripe.com/5kQ7sLfLQh191nh6tOfw408', pack1: 'https://buy.stripe.com/4gMeVd6bgdOX8PJ3hCfw40a', monthly: 'https://buy.stripe.com/cNi14n7fk6mv1nhg4ofw409', agency: '' },
   sb: {
     url: 'https://czpmrmyubbqofzcbmgdb.supabase.co',
@@ -126,14 +127,14 @@ window.GLOSSD = {
     const count = (to, el, dur) => { const from = +el.textContent.replace(/\D/g, '') || 0, t0 = performance.now();
       return new Promise(res => { const step = t => { const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3); el.textContent = Math.round(from + (to - from) * e); if (k < 1) requestAnimationFrame(step); else res(); }; requestAnimationFrame(step); }); };
     const renderMsgs = c => { msgs.innerHTML = c.msgs.map((m, i) => `<div class="sw-typing" data-i="${i}"><span><b></b><b></b><b></b></span>Buyer is typing…</div><div class="sw-msg" data-i="${i}"><i style="background:${COL[i % 4]}">${m[0]}</i><div><small>Buyer · just now</small>${m[1]}</div></div>`).join(''); };
-    const set = (v, user = true) => { on = v; timers.forEach(clearTimeout); timers = []; clearInterval(plusT); if (user) { touched = true; sw.classList.add('used'); } sw.classList.toggle('on', v);
+    const set = async (v, user = true) => { if (v && !aI.complete) { try { await aI.decode(); } catch (e) { } } on = v; timers.forEach(clearTimeout); timers = []; clearInterval(plusT); if (user) { touched = true; sw.classList.add('used'); } sw.classList.toggle('on', v);
       vB.classList.toggle('act', !v); vA.classList.toggle('act', v); tag.textContent = v ? 'With Glossd' : 'Lot photo';
       $$('.sw-typing,.sw-msg', msgs).forEach(x => x.classList.remove('show'));
       const c = cars[cur];
       if (v) { aI.style.animation = 'none'; void aI.offsetWidth; aI.style.animation = '';
-        timers.push(setTimeout(() => { sw.classList.remove('flashing'); void sw.offsetWidth; sw.classList.add('flashing'); }, 420));
+        sw.classList.remove('flashing'); void sw.offsetWidth; sw.classList.add('flashing');
         timers.push(setTimeout(() => { plusT = setInterval(plus, 170); count(c.hi, eye, 1900).then(() => { clearInterval(plusT); bump(eye.parentElement); }); count(c.hi, sV, 1900); }, 480));
-        let t = 1300; c.msgs.forEach((m, i) => { const ty = $(`.sw-typing[data-i="${i}"]`, msgs), ms = $(`.sw-msg[data-i="${i}"]`, msgs);
+        let t = 900; c.msgs.forEach((m, i) => { const ty = $(`.sw-typing[data-i="${i}"]`, msgs), ms = $(`.sw-msg[data-i="${i}"]`, msgs);
           timers.push(setTimeout(() => ty.classList.add('show'), t)); t += 850;
           timers.push(setTimeout(() => { ty.classList.remove('show'); ms.classList.add('show'); cnt.textContent = (i + 1) + ' new'; sM.textContent = i + 1; bump(cnt); }, t)); t += 320; });
       } else { count(c.lo, eye, 500); count(c.lo, sV, 500); cnt.textContent = '0 new'; sM.textContent = '0'; }
@@ -147,6 +148,16 @@ window.GLOSSD = {
     load(0);
 
   });
+
+  // calendly / sales call buttons
+  $$('[data-call]').forEach(a => { if (G.calendly) { a.href = G.calendly; a.target = '_blank'; a.rel = 'noopener'; } else { a.href = waLink(a.dataset.call || 'Hi Glossd, I would like to book a quick call.'); a.target = '_blank'; a.rel = 'noopener'; } });
+  // count-up numbers
+  const cio = new IntersectionObserver(es => es.forEach(e => { if (!e.isIntersecting) return; cio.unobserve(e.target); const el = e.target, to = +el.dataset.count, pre = el.dataset.pre || '', suf = el.dataset.suf || '', t0 = performance.now();
+    const st = t => { const k = Math.min(1, (t - t0) / 1400), v = Math.round(to * (1 - Math.pow(1 - k, 3))); el.textContent = pre + v + suf; if (k < 1) requestAnimationFrame(st); }; requestAnimationFrame(st); }), { threshold: .4 });
+  $$('[data-count]').forEach(el => cio.observe(el));
+  // videos play only when visible
+  const vio = new IntersectionObserver(es => es.forEach(e => { const v = e.target; if (e.isIntersecting) { v.play().catch(() => { }); } else v.pause(); }), { threshold: .25 });
+  $$('video[data-auto]').forEach(v => { v.muted = true; v.playsInline = true; vio.observe(v); });
 
   const yr = $('#yr'); if (yr) yr.textContent = new Date().getFullYear();
 })();
