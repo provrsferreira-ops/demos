@@ -519,3 +519,11 @@ footer.ft{background:var(--ink);color:#AEB7CB;padding:70px 0 34px;font-size:14.5
 .btn.pri:hover::after{left:140%;opacity:1}
 .btn.pri{box-shadow:0 8px 20px rgba(35,80,240,.28)}
 .btn.pri.lg{animation:none;box-shadow:0 12px 28px rgba(35,80,240,.32)}
+.prices.two{grid-template-columns:1fr 1fr;max-width:860px;margin:0 auto}
+.lst{background:#fff;border-radius:37px;overflow:hidden;aspect-ratio:9/18.5;display:flex;flex-direction:column;color:#111;font-size:12px}
+.lst-top{display:flex;justify-content:space-between;padding:38px 16px 10px;font-weight:800;font-size:14px}.lst-top span{color:#bbb;font-size:8px;letter-spacing:2px}
+.lst>img{width:100%;aspect-ratio:4/3;object-fit:cover}
+.lst-b{padding:12px 16px;display:grid;gap:3px}.lst-b b{font-size:16px}.lst-b span{font-weight:700;color:#2350F0;font-size:14px}.lst-b em{font-style:normal;color:#888;font-size:11px}
+.lst-btn{margin-top:8px;background:#2350F0;color:#fff;text-align:center;border-radius:10px;padding:9px;font-weight:700;font-size:13px}
+.lst-row{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px 16px 16px}.lst-row img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px}
+@media(max-width:680px){.prices.two{grid-template-columns:1fr}}
