@@ -179,7 +179,7 @@ const Sheet = {
   },
   async send(e) {
     e.preventDefault(); const f = e.target;
-    const title = f.title.value.trim(); if (!title) { f.title.focus(); return; }
+    const title = f.elements.car.value.trim(); if (!title) { f.elements.car.focus(); return; }
     if (!this.files.length) return;
     $('#ncSend').disabled = true; $('#ncProg').classList.remove('hide');
     const bar = $('#ncProg i'), lab = $('#ncProgT');
