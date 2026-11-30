@@ -86,7 +86,9 @@ async function ensureClient() {
   const { data: d2 } = await sb.from('glossd_clients').insert(row).select().single();
   return d2 || row;
 }
+let booted = null;
 async function onSession(s) {
+  const key = s ? s.user.id : 'none'; if (booted === key) return; booted = key;
   session = s;
   if (!s) { showAuth(); return; }
   $('#auth').classList.add('hide'); $('#who').classList.remove('hide');
@@ -224,7 +226,7 @@ const Admin = {
       sb.from('glossd_cars').select('*').neq('status', 'uploading').order('submitted_at', { ascending: true, nullsFirst: false }),
       sb.from('glossd_clients').select('*').order('created_at', { ascending: false })]);
     this.cars = cars || []; this.clients = Object.fromEntries((cls || []).map(c => [c.id, c])); this.clist = cls || [];
-    this.tabs(); this.render();
+    this.tabs(); this.bind(); this.render();
   },
   tabs() {
     const n = s => this.cars.filter(c => c.status === s).length;
@@ -264,25 +266,33 @@ const Admin = {
       const [ui, uo] = await Promise.all([signed(ins), signed(outs)]);
       card.querySelector('[data-in]').innerHTML = ui.map(x => `<img src="${x}" data-zoom alt="">`).join('') || '<span class="small">No photos</span>';
       if (uo.length) card.querySelector('[data-out]').innerHTML = uo.map(x => `<img src="${x}" data-zoom alt="">`).join('');
-      const b = card.querySelector('[data-dlin]'); b.onclick = () => zipDownload(ins, c.title + '-originals', b);
-      card.querySelector('[data-up]').onchange = async e => {
-        const fs = [...e.target.files]; if (!fs.length) return; let n = outs.length;
-        toast(`Uploading ${fs.length} photos…`);
-        for (const fl of fs) { n++; const ext = (fl.name.split('.').pop() || 'jpg').toLowerCase();
-          await sb.storage.from(B).upload(`${base}/out/studio-${String(n).padStart(2, '0')}.${ext}`, fl, { contentType: fl.type || 'image/jpeg', upsert: true }); }
-        await sb.from('glossd_cars').update({ photos_out: n, status: c.status === 'received' ? 'in_studio' : c.status }).eq('id', c.id);
-        toast('Studio photos uploaded'); this.load();
-      };
-      $$('[data-st]', card).forEach(btn => btn.onclick = async () => {
-        if (btn.dataset.st === 'ready' && !outs.length && !confirmReady()) return;
-        const { error } = await sb.from('glossd_cars').update({ status: btn.dataset.st }).eq('id', c.id); toast(error ? 'Could not update' : 'Updated'); this.load(); });
+      card._ins = ins; card._outs = outs;
     }
   },
+  bind() {
+    const el = $('#adList'); if (el._bound) return; el._bound = true;
+    const ctx = t => { const card = t.closest('.ad-car'); if (!card) return null; const c = this.cars.find(x => x.id === card.dataset.id); return c && { card, c, base: `clients/${c.client_id}/${c.id}` }; };
+    el.addEventListener('click', async e => {
+      const t = e.target.closest('[data-dlin],[data-st]'); if (!t) return; const x = ctx(t); if (!x) return;
+      if (t.matches('[data-dlin]')) { zipDownload(x.card._ins || await listFiles(x.base + '/in'), x.c.title + '-originals', t); return; }
+      const outs = x.card._outs || await listFiles(x.base + '/out');
+      if (t.dataset.st === 'ready' && !outs.length) { toast('Upload the studio photos first'); return; }
+      const { error } = await sb.from('glossd_cars').update({ status: t.dataset.st }).eq('id', x.c.id); toast(error ? 'Could not update' : 'Updated'); this.load();
+    });
+    el.addEventListener('change', async e => {
+      const inp = e.target.closest('[data-up]'); if (!inp) return; const x = ctx(inp); if (!x) return;
+      const fs = [...inp.files]; if (!fs.length) return; let n = (await listFiles(x.base + '/out')).length, ok = 0;
+      toast(`Uploading ${fs.length} photo${fs.length > 1 ? 's' : ''}…`);
+      for (const fl of fs) { n++; const ext = ((fl.name.split('.').pop() || 'jpg').toLowerCase()).replace(/[^a-z0-9]/g, '') || 'jpg';
+        const { error } = await sb.storage.from(B).upload(`${x.base}/out/studio-${String(n).padStart(2, '0')}.${ext}`, fl, { contentType: fl.type || 'image/jpeg', upsert: true }); if (!error) ok++; }
+      await sb.from('glossd_cars').update({ photos_out: n, status: x.c.status === 'received' ? 'in_studio' : x.c.status }).eq('id', x.c.id);
+      toast(ok === fs.length ? 'Studio photos uploaded' : `${fs.length - ok} upload(s) failed`); this.load();
+    });
+  },
 };
-function confirmReady() { toast('Upload the studio photos first'); return false; }
 
 /* boot */
 bindAuth(); bindSheet();
 sb.auth.getSession().then(({ data }) => onSession(data.session));
-sb.auth.onAuthStateChange((ev, s) => { if (ev === 'SIGNED_IN' && !session) onSession(s); if (ev === 'SIGNED_OUT') onSession(null); });
+sb.auth.onAuthStateChange((ev, s) => { setTimeout(() => { if (ev === 'SIGNED_IN') onSession(s); if (ev === 'SIGNED_OUT') onSession(null); }, 0); });
 })();
