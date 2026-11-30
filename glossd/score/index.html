@@ -32,13 +32,13 @@
       <a href="/demos/glossd/dubai/">Dubai &amp; UAE</a><a href="/demos/glossd/uk/">United Kingdom</a><a href="/demos/glossd/south-africa/">South Africa</a><a href="/demos/glossd/portugal/">Portugal</a></div></div>
     <a href="/demos/glossd/blog/">Blog</a>
   </nav>
-  <div class="cta"><a class="btn sec sm" href="/demos/glossd/score/">Free listing score</a><a class="btn pri sm" href="/demos/glossd/studio-test/">Studio Test · €49</a>
+  <div class="cta"><a class="btn sec sm" href="/demos/glossd/score/">Free listing score</a><a class="btn pri sm" href="/demos/glossd/gloss-pack/">Gloss Pack · from €29</a>
   <button class="burger" data-open-menu aria-label="Open menu"><span></span></button></div>
 </div></header>
 <div class="drawer" aria-label="Menu"><div class="top"><img src="/demos/glossd/img/glossd-white.png" alt="Glossd"><button class="close" data-close-menu aria-label="Close menu">×</button></div>
   <a href="/demos/glossd/">Home</a><a href="/demos/glossd/services/studio-photos/">Studio photos</a><a class="sub" href="/demos/glossd/services/car-videos/">Car videos</a><a class="sub" href="/demos/glossd/services/dealer-ads/">Ads for dealers</a><a class="sub" href="/demos/glossd/services/agency-mode/">Agency Mode</a>
   <a href="/demos/glossd/pricing/">Pricing</a><a href="/demos/glossd/score/">Free listing score</a><a href="/demos/glossd/dubai/">Markets</a><a href="/demos/glossd/blog/">Blog</a>
-  <a class="btn pri lg" href="/demos/glossd/studio-test/">Order the Studio Test · €49</a>
+  <a class="btn pri lg" href="/demos/glossd/gloss-pack/">Upload your photos · from €29</a>
   <a class="btn ghost" data-wa="Hi Glossd, I have a question about studio photos for my showroom."><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2z"/></svg> Talk to us on WhatsApp</a>
 </div>
 <main>
@@ -66,7 +66,7 @@
    <h3>Get your full fix plan</h3><p style="color:var(--mut);font-size:15px;margin:6px 0 14px">All 8 fixes for your photos, ranked for your answers. Unlocks right here.</p>
    <div class="field"><label for="g-em">Email</label><input id="g-em" name="email" type="email" autocomplete="email" required></div>
    <div class="row2"><div class="field"><label for="g-sh">Showroom</label><input id="g-sh" name="showroom" autocomplete="organization"></div><div class="field"><label for="g-co">Country</label><input id="g-co" name="country" autocomplete="country-name"></div></div>
-   <label class="check"><input type="checkbox" name="consent"> Send me the plan and occasional dealer photo tips. Unsubscribe any time. <a href="/demos/glossd/privacy/">Privacy</a>.</label>
+   <label class="check"><input type="checkbox" name="consent"><span>Send me the plan and occasional dealer photo tips. Unsubscribe any time. <a href="/demos/glossd/privacy/">Privacy</a>.</span></label>
    <p class="err" role="alert"></p><button class="btn pri full" type="submit">Unlock my fix plan</button></form>
   <div class="card" id="plan" style="display:none;margin-top:16px;text-align:left"></div>
  </div>
@@ -90,7 +90,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   await G.saveLead({email:d.email,showroom:d.showroom||null,country:d.country||null,source:'score',score,answers:{a:answers}});
   gate.style.display='none';plan.style.display='block';
   plan.innerHTML='<span class="label">Your fix plan</span><h3>Score '+score+'/100</h3><ol style="margin:14px 0 0 20px;display:grid;gap:12px">'+QS.map((x,i)=>'<li><b>'+x[0]+'</b> <span style="color:var(--mut2)">('+answers[i]+'/'+x[2]+')</span><br><span style="color:var(--mut)">'+x[1]+'</span></li>').join('')+'</ol>'+
-  '<div class="inline-cta" style="margin-top:20px"><b style="font-size:18px">Want it done for you?</b><p style="margin:6px 0 14px">We fix background, light and consistency on 2 of your cars for €49, in 48 hours.</p><a class="btn pri" href="/demos/glossd/studio-test/">Order the Studio Test</a></div>';
+  '<div class="inline-cta" style="margin-top:20px"><b style="font-size:18px">Want it done for you?</b><p style="margin:6px 0 14px">We fix background and light on your car photos in 48 hours, from €29 per car.</p><a class="btn pri" href="/demos/glossd/gloss-pack/#order">Upload my photos</a></div>';
  });
 });
 </script>
@@ -100,7 +100,7 @@ document.addEventListener('DOMContentLoaded',()=>{
  <div class="cols">
   <div><img src="/demos/glossd/img/glossd-white.png" alt="Glossd"><p>Studio photos, videos and ads for car dealers. Same car, better first impression.</p>
    <p style="margin-top:14px"><a data-wa="Hi Glossd, I have a question."><svg style="width:15px;height:15px;display:inline;vertical-align:-2px;margin-right:6px" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2z"/></svg>WhatsApp us</a></p></div>
-  <div><h4>Services</h4><a href="/demos/glossd/services/studio-photos/">Studio photos</a><a href="/demos/glossd/services/car-videos/">Car videos</a><a href="/demos/glossd/services/dealer-ads/">Ads for dealers</a><a href="/demos/glossd/services/agency-mode/">Agency Mode</a><a href="/demos/glossd/studio-test/">Studio Test</a></div>
+  <div><h4>Services</h4><a href="/demos/glossd/services/studio-photos/">Studio photos</a><a href="/demos/glossd/services/car-videos/">Car videos</a><a href="/demos/glossd/services/dealer-ads/">Ads for dealers</a><a href="/demos/glossd/services/agency-mode/">Agency Mode</a><a href="/demos/glossd/gloss-pack/">Gloss Pack</a></div>
   <div><h4>Company</h4><a href="/demos/glossd/pricing/">Pricing</a><a href="/demos/glossd/score/">Free listing score</a><a href="/demos/glossd/blog/">Blog</a><a href="/demos/glossd/about/">About</a></div>
   <div><h4>Markets</h4><a href="/demos/glossd/dubai/">Dubai &amp; UAE</a><a href="/demos/glossd/uk/">United Kingdom</a><a href="/demos/glossd/south-africa/">South Africa</a><a href="/demos/glossd/portugal/">Portugal</a></div>
  </div>

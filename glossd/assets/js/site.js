@@ -3,7 +3,7 @@ window.GLOSSD = {
   wa: '351917261141',
   email: '', // business email (optional), e.g. hello@yourdomain
   // Paste the Stripe Payment Links here when they exist. Empty = buttons fall back to WhatsApp.
-  stripe: { test: 'https://buy.stripe.com/5kQ7sLfLQh191nh6tOfw408', monthly: 'https://buy.stripe.com/cNi14n7fk6mv1nhg4ofw409', agency: '' },
+  stripe: { test: 'https://buy.stripe.com/5kQ7sLfLQh191nh6tOfw408', pack1: 'https://buy.stripe.com/4gMeVd6bgdOX8PJ3hCfw40a', monthly: 'https://buy.stripe.com/cNi14n7fk6mv1nhg4ofw409', agency: '' },
   sb: {
     url: 'https://czpmrmyubbqofzcbmgdb.supabase.co',
     key: 'sb_publishable_AdfnVFYozK79nudKomuxww_-924Ep-5'
@@ -37,16 +37,20 @@ window.GLOSSD = {
   const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: .12 });
   $$('.rv').forEach((el, i) => { el.style.transitionDelay = (el.dataset.d || 0) + 'ms'; io.observe(el); });
 
-  // before / after sliders (auto sweep until touched)
+  // before / after sliders: the visitor is in control (drag, tap, or tap the labels)
   $$('.ba').forEach(ba => {
-    let user = false, t0 = performance.now();
     const set = x => ba.style.setProperty('--x', Math.max(0, Math.min(100, x)) + '%');
-    const sweep = t => { if (user) return; set(50 + 34 * Math.sin((t - t0) / 1500)); requestAnimationFrame(sweep); };
-    const io2 = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { t0 = performance.now(); requestAnimationFrame(sweep); io2.disconnect(); } }));
-    io2.observe(ba);
+    set(50);
+    if (!ba.querySelector('.hint')) { const h = document.createElement('span'); h.className = 'hint'; h.textContent = 'Drag to compare'; ba.appendChild(h); }
+    let drag = false;
     const move = cx => { const r = ba.getBoundingClientRect(); set((cx - r.left) / r.width * 100); };
-    ba.addEventListener('pointerdown', e => { user = true; ba.setPointerCapture(e.pointerId); move(e.clientX); });
-    ba.addEventListener('pointermove', e => { if (e.buttons || e.pointerType === 'mouse') { if (e.pointerType === 'mouse' && !e.buttons && !user) return; user = true; move(e.clientX); } });
+    ba.addEventListener('pointerdown', e => { if (e.target.classList.contains('t')) return; drag = true; ba.classList.add('touched'); ba.classList.remove('anim'); ba.setPointerCapture(e.pointerId); move(e.clientX); });
+    ba.addEventListener('pointermove', e => { if (drag) move(e.clientX); });
+    ba.addEventListener('pointerup', () => { drag = false; });
+    ba.addEventListener('pointercancel', () => { drag = false; });
+    const l = ba.querySelector('.t.l'), r = ba.querySelector('.t.r');
+    if (l) l.addEventListener('click', e => { e.stopPropagation(); ba.classList.add('touched', 'anim'); set(100); });
+    if (r) r.addEventListener('click', e => { e.stopPropagation(); ba.classList.add('touched', 'anim'); set(0); });
   });
 
   // currency switcher (prices are shown in EUR; other currencies are approximate)
@@ -115,14 +119,14 @@ window.GLOSSD = {
     const cars = JSON.parse(sw.dataset.cars), stage = $('.sw-stage', sw), bI = $('.b', stage), aI = $('.a', stage);
     const eye = $('.sw-eye b', sw), tag = $('.sw-tag', sw), cnt = $('.sw-ih em', sw), msgs = $('.sw-msgs', sw);
     const vB = $('[data-v=b]', sw), vA = $('[data-v=a]', sw), sV = $('#sw-views', sw), sM = $('#sw-msgs', sw);
-    let cur = 0, raf, plusT, timers = [], on = false;
+    let cur = 0, raf, plusT, timers = [], on = false, touched = false;
     const COL = ['#25D366', '#3B82F6', '#A855F7', '#F59E0B'];
     const bump = el => { el.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.18)' }, { transform: 'scale(1)' }], { duration: 380 }); };
     const plus = () => { const p = document.createElement('span'); p.className = 'sw-plus'; p.textContent = '+' + (Math.floor(Math.random() * 24) + 6); p.style.left = (40 + Math.random() * 110) + 'px'; p.style.top = '54px'; stage.appendChild(p); setTimeout(() => p.remove(), 1300); };
     const count = (to, el, dur) => { const from = +el.textContent.replace(/\D/g, '') || 0, t0 = performance.now();
       return new Promise(res => { const step = t => { const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3); el.textContent = Math.round(from + (to - from) * e); if (k < 1) requestAnimationFrame(step); else res(); }; requestAnimationFrame(step); }); };
     const renderMsgs = c => { msgs.innerHTML = c.msgs.map((m, i) => `<div class="sw-typing" data-i="${i}"><span><b></b><b></b><b></b></span>Buyer is typing…</div><div class="sw-msg" data-i="${i}"><i style="background:${COL[i % 4]}">${m[0]}</i><div><small>Buyer · just now</small>${m[1]}</div></div>`).join(''); };
-    const set = v => { on = v; timers.forEach(clearTimeout); timers = []; clearInterval(plusT); sw.classList.add('used'); sw.classList.toggle('on', v);
+    const set = (v, user = true) => { on = v; timers.forEach(clearTimeout); timers = []; clearInterval(plusT); if (user) { touched = true; sw.classList.add('used'); } sw.classList.toggle('on', v);
       vB.classList.toggle('act', !v); vA.classList.toggle('act', v); tag.textContent = v ? 'With Glossd' : 'Lot photo';
       $$('.sw-typing,.sw-msg', msgs).forEach(x => x.classList.remove('show'));
       const c = cars[cur];
@@ -136,13 +140,12 @@ window.GLOSSD = {
     };
     const load = i => { cur = i; const c = cars[i]; bI.src = c.b; aI.src = c.a; bI.alt = c.name + ' on a dealer lot'; aI.alt = c.name + ' in a Glossd studio photo';
       $$('.sw-cars button', sw).forEach((b, j) => b.classList.toggle('act', j === i)); renderMsgs(c); eye.textContent = c.lo; sV.textContent = c.lo; cnt.textContent = '0 new'; sM.textContent = '0';
-      $('.sw-name', sw).textContent = c.name + (c.real ? ' · real dealer listing' : ' · sample car'); set(false); if (sw.classList.contains('used')) setTimeout(() => set(true), 350); };
+      $('.sw-name', sw).textContent = c.name + (c.real ? ' · real dealer listing' : ' · sample car'); set(false, false); if (touched) setTimeout(() => set(true), 350); };
     $$('.sw-cars button', sw).forEach((b, j) => b.onclick = () => load(j));
     vB.onclick = () => set(false); vA.onclick = () => set(true); stage.onclick = () => set(!on);
     cars.forEach(c => { const i = new Image(); i.src = c.a; });
-    load(0); sw.classList.remove('used');
-    const io3 = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { io3.disconnect(); setTimeout(() => { if (!sw.classList.contains('used')) set(true); }, 1600); } }), { threshold: .55 });
-    io3.observe(stage);
+    load(0);
+
   });
 
   const yr = $('#yr'); if (yr) yr.textContent = new Date().getFullYear();
