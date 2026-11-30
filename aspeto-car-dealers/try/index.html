@@ -4,14 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0A0B0D">
-<title>Free studio photo of your car · Aspeto</title>
+<title>Free studio photo of your car · Glossd</title>
+<link rel="icon" href="../favicon.png"><link rel="apple-touch-icon" href="../glossd-icon-180.png">
 <meta name="description" content="Paste your car listing link. We send back your car shot like a studio, free, within 48 hours.">
 <meta property="og:title" content="Send us 1 car. Get a free studio photo in 48 hours.">
 <meta property="og:description" content="Paste your listing link. We send back the studio version of your car within 48 hours.">
 <meta property="og:image" content="https://provrsferreira-ops.github.io/demos/aspeto-car-dealers/frente34.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Syncopate:wght@400;700&family=Sora:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#0A0B0D;--bg2:#131519;--bg3:#1B1E23;--line:#272A31;--ink:#F4F4F2;--mut:#A0A4AB;--red:#E0302F;--red2:#FF5A3C;--gold:#F5C451;--wa:#25D366}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -23,10 +24,10 @@ h1,h2,h3{font-family:Sora,Inter,sans-serif;letter-spacing:-.025em;line-height:1.
 .grad{background:linear-gradient(90deg,var(--red),var(--red2) 55%,var(--gold));-webkit-background-clip:text;background-clip:text;color:transparent}
 .wrap{max-width:1080px;margin:0 auto;padding:18px 18px 60px}
 header{display:flex;align-items:center;justify-content:space-between;margin-bottom:34px}
-header img{height:24px}
+header img{height:15px}
 header a{color:var(--mut);font-size:14px;text-decoration:none}
 .grid{display:grid;grid-template-columns:1.05fr .95fr;gap:40px;align-items:center}
-.eyebrow{display:inline-flex;align-items:center;gap:8px;color:var(--red2);font-size:11px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;margin-bottom:12px}
+.eyebrow{font-family:Syncopate,Inter,sans-serif;display:inline-flex;align-items:center;gap:8px;color:var(--red2);font-size:11px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;margin-bottom:12px}
 .eyebrow::before{content:"";width:20px;height:1.5px;background:currentColor}
 h1{font-size:clamp(36px,6vw,60px);margin-bottom:14px}
 .lead{color:var(--mut);font-size:17px;margin-bottom:22px;max-width:520px}
@@ -102,7 +103,7 @@ html,body{overflow-x:hidden;overflow-x:clip;max-width:100%}
 </head>
 <body>
 <div class="wrap">
-  <header class="in"><a href="../"><img src="../aspeto.png" alt="Aspeto"></a><a href="../">How it works →</a></header>
+  <header class="in"><a href="../"><img src="../glossd.png" alt="Glossd"></a><a href="../">How it works →</a></header>
 
   <div class="grid">
     <div>
@@ -118,13 +119,13 @@ html,body{overflow-x:hidden;overflow-x:clip;max-width:100%}
         </div>
         <div class="linkfield">
           <label for="url">Your listing link</label>
-          <input id="url" type="url" inputmode="url" placeholder="dubicars.com/… or dubizzle.com/…" autocomplete="off">
+          <input id="url" type="url" inputmode="url" placeholder="Paste the link to one of your car listings" autocomplete="off">
         </div>
         <div class="photoinfo">📸 <b>Send 3–6 phone photos of one car</b> in the WhatsApp chat that opens next. Any angle, any lot. We do the rest.</div>
         <div class="row">
           <div><label for="dealer">Showroom name</label><input id="dealer" placeholder="e.g. Al Noor Motors" autocomplete="organization"></div>
-          <div><label for="city">City</label>
-            <select id="city"><option>Dubai</option><option>Sharjah</option><option>Ajman</option><option>Abu Dhabi</option><option>Other</option></select></div>
+          <div><label for="city">City / country</label>
+            <input id="city" placeholder="e.g. Dubai, Lisbon, London" autocomplete="address-level2"></div>
         </div>
         <p class="err" id="err" role="alert"></p>
         <button class="btn" type="submit"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2z"/></svg>Get my free studio photo</button>
@@ -136,9 +137,9 @@ html,body{overflow-x:hidden;overflow-x:clip;max-width:100%}
     <div class="vis">
       <div class="stage" id="stage">
         <img class="before" src="https://cdn.easysite.pt/pub/16548/1716745/API_NCAUTO_17897454702270-0.webp" alt="A typical lot photo">
-        <img class="after" src="../frente34.jpg" alt="The same car after Aspeto">
+        <img class="after" src="../frente34.jpg" alt="The same car after Glossd">
         <span class="line"></span>
-        <span class="t l">Lot photo</span><span class="t r">With Aspeto</span>
+        <span class="t l">Lot photo</span><span class="t r">With Glossd</span>
       </div>
     </div>
   </div>
@@ -146,14 +147,14 @@ html,body{overflow-x:hidden;overflow-x:clip;max-width:100%}
   <div class="steps">
     <div class="step"><em>1</em><h3>Send one car</h3><p>A listing link or a few phone photos. Takes 20 seconds.</p></div>
     <div class="step"><em>2</em><h3>We put it in the studio</h3><p>Same car, same plate, same condition. Only the photo changes.</p></div>
-    <div class="step"><em>3</em><h3>Compare on your listing</h3><p>Post it with a small Aspeto mark and see if buyers react. Like it? We do your whole stock.</p></div>
+    <div class="step"><em>3</em><h3>Compare on your listing</h3><p>Post it with a small Glossd mark and see if buyers react. Like it? We do your whole stock.</p></div>
   </div>
   <p class="promise"><b>One free test per showroom.</b> Like it? One flat monthly price for up to 20 cars, every photo clean with your own logo.</p>
 
-  <footer>Aspeto · <a href="../">See the full offer</a></footer>
+  <footer>Glossd · <a href="../">See the full offer</a></footer>
 </div>
 
-<div class="sent" id="sent"><div><div class="ok">✓</div><h3>WhatsApp is opening</h3><p>Press send in the chat and we start on your car. If WhatsApp didn't open, <a id="again" href="#">tap here</a>.</p><a href="../">Back to Aspeto</a></div></div>
+<div class="sent" id="sent"><div><div class="ok">✓</div><h3>WhatsApp is opening</h3><p>Press send in the chat and we start on your car. If WhatsApp didn't open, <a id="again" href="#">tap here</a>.</p><a href="../">Back to Glossd</a></div></div>
 
 <script>
 {
@@ -169,8 +170,8 @@ f.onsubmit=e=>{e.preventDefault();
   err.textContent='';
   const src=p.get('utm_source')?' (via '+p.get('utm_source')+')':'';
   const msg=mode==='link'
-    ?`Hi Aspeto, I'd like my free studio photo.\n\nShowroom: ${dealer}\nCity: ${city}\nListing: ${url}${src}`
-    :`Hi Aspeto, I'd like my free studio photo. I'll send the photos of one car here.\n\nShowroom: ${dealer}\nCity: ${city}${src}`;
+    ?`Hi Glossd, I'd like my free studio photo.\n\nShowroom: ${dealer}\nCity: ${city}\nListing: ${url}${src}`
+    :`Hi Glossd, I'd like my free studio photo. I'll send the photos of one car here.\n\nShowroom: ${dealer}\nCity: ${city}${src}`;
   const link='https://wa.me/'+WA+'?text='+encodeURIComponent(msg);
   document.getElementById('again').href=link;
   document.getElementById('sent').classList.add('show');
