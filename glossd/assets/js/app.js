@@ -18,7 +18,7 @@ const STATUS = { uploading: 'Uploading', awaiting_payment: 'Awaiting payment', r
 const STEP = { uploading: 0, awaiting_payment: 0, received: 1, in_studio: 2, ready: 3 };
 const SHOTS = ['Front 3/4', 'Side', 'Rear 3/4', 'Front', 'Rear', 'Wheel', 'Interior', 'Dashboard'];
 const MAXP = 12;
-const fmt = d => new Date(d).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const fmt = d => new Date(d).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const due = c => new Date(new Date(c.submitted_at || c.created_at).getTime() + 48 * 3600e3);
 
 function toast(t) { let e = $('.toast'); if (!e) { e = document.createElement('div'); e.className = 'toast'; document.body.append(e); } e.textContent = t; e.classList.add('on'); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove('on'), 2600); }

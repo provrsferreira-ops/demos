@@ -50,7 +50,8 @@ button,input,textarea,select{font:inherit;color:inherit}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .seg{display:flex;gap:8px;flex-wrap:wrap}
 .seg label{flex:1;min-width:120px;border:1px solid var(--line);border-radius:12px;padding:11px 12px;cursor:pointer;background:#fff;font-size:13px;font-weight:600;display:flex;gap:8px;align-items:center}
-.seg input{accent-color:var(--blue)}
+.seg input{accent-color:var(--blue);width:auto!important;flex:none;padding:0}
+.f .seg label{display:flex;font-size:13px}
 .seg label:has(input:checked){border-color:var(--blue);box-shadow:0 0 0 3px rgba(35,80,240,.12)}
 .msg{font-size:13px;padding:10px 12px;border-radius:10px;margin-bottom:12px}
 .msg.err{background:#FDECEA;color:#A5221A}.msg.ok{background:#E7F6EE;color:#0B6B3D}
