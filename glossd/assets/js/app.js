@@ -1,0 +1,288 @@
+/* Glossd client area + admin. Needs supabase-js v2 (window.supabase) and JSZip for zip downloads. */
+(() => {
+const CFG = window.GLOSSD_APP;
+const sb = window.supabase.createClient(CFG.url, CFG.key, { auth: { persistSession: true, autoRefreshToken: true } });
+const B = 'glossd-uploads';
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const MODE = document.body.dataset.mode; // 'client' | 'admin'
+const ICON = {
+  cam: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',
+  img: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></svg>',
+  check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>',
+  dl: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0l-5-5m5 5l5-5M4 21h16"/></svg>',
+  plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+  wa: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2z"/></svg>',
+};
+const STATUS = { uploading: 'Uploading', awaiting_payment: 'Awaiting payment', received: 'Received', in_studio: 'In the studio', ready: 'Ready' };
+const STEP = { uploading: 0, awaiting_payment: 0, received: 1, in_studio: 2, ready: 3 };
+const SHOTS = ['Front 3/4', 'Side', 'Rear 3/4', 'Front', 'Rear', 'Wheel', 'Interior', 'Dashboard'];
+const MAXP = 12;
+const fmt = d => new Date(d).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const due = c => new Date(new Date(c.submitted_at || c.created_at).getTime() + 48 * 3600e3);
+
+function toast(t) { let e = $('.toast'); if (!e) { e = document.createElement('div'); e.className = 'toast'; document.body.append(e); } e.textContent = t; e.classList.add('on'); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove('on'), 2600); }
+function lightbox(src) { const d = document.createElement('div'); d.className = 'lb'; d.innerHTML = `<img src="${src}" alt="">`; d.onclick = () => d.remove(); document.body.append(d); }
+document.addEventListener('click', e => { const i = e.target.closest('[data-zoom]'); if (i) lightbox(i.dataset.zoom || i.src); });
+
+const shrink = fl => new Promise(res => {
+  const img = new Image();
+  img.onload = () => { const M = 2560, r = Math.min(1, M / Math.max(img.width, img.height)); if (r === 1 && fl.size < 4e6 && fl.type === 'image/jpeg') { res(fl); return; }
+    const c = document.createElement('canvas'); c.width = Math.round(img.width * r); c.height = Math.round(img.height * r); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); c.toBlob(b => res(b || fl), 'image/jpeg', .9); };
+  img.onerror = () => res(fl); img.src = URL.createObjectURL(fl);
+});
+async function listFiles(prefix) {
+  const { data, error } = await sb.storage.from(B).list(prefix, { limit: 100, sortBy: { column: 'name', order: 'asc' } });
+  if (error) return [];
+  return data.filter(f => f.id).map(f => prefix + '/' + f.name);
+}
+async function signed(paths, dl) {
+  if (!paths.length) return [];
+  const { data } = await sb.storage.from(B).createSignedUrls(paths, 3600, dl ? { download: true } : undefined);
+  return (data || []).map(d => d.signedUrl);
+}
+async function zipDownload(paths, name, btn) {
+  const old = btn.innerHTML; btn.disabled = true; btn.textContent = 'Preparing…';
+  try {
+    const urls = await signed(paths); const z = new JSZip();
+    let n = 0;
+    for (const [i, url] of urls.entries()) { const b = await fetch(url).then(r => r.blob()); z.file(paths[i].split('/').pop(), b); btn.textContent = `Preparing ${++n}/${urls.length}…`; }
+    const blob = await z.generateAsync({ type: 'blob' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name.replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-') + '-glossd.zip'; a.click();
+  } catch (e) { toast('Download failed. Try again.'); }
+  btn.disabled = false; btn.innerHTML = old;
+}
+
+/* ---------------- AUTH ---------------- */
+let session = null, me = null;
+function showAuth() {
+  $('#auth').classList.remove('hide'); $('#dash').classList.add('hide'); $('#who').classList.add('hide');
+}
+function bindAuth() {
+  const box = $('#auth'); if (!box) return;
+  let mode = 'up';
+  const setMode = m => { mode = m; $$('.tabs button', box).forEach(b => b.classList.toggle('on', b.dataset.m === m)); $$('[data-up]', box).forEach(e => e.classList.toggle('hide', m !== 'up')); $('#authBtn').textContent = m === 'up' ? 'Create my account' : 'Log in'; $('#authMsg').className = 'hide'; };
+  $$('.tabs button', box).forEach(b => b.onclick = () => setMode(b.dataset.m));
+  if (MODE === 'admin' || /login/.test(location.hash)) setMode('in');
+  $('#authForm').onsubmit = async e => {
+    e.preventDefault(); const f = e.target, m = $('#authMsg'), btn = $('#authBtn');
+    const email = f.email.value.trim(), password = f.password.value;
+    btn.disabled = true; m.className = 'hide';
+    let r;
+    if (mode === 'up') {
+      r = await sb.auth.signUp({ email, password, options: { data: { name: f.name.value.trim() } } });
+      if (!r.error && r.data.user) localStorage.setItem('glossd_signup', JSON.stringify({ name: f.name.value.trim(), company: f.company.value.trim(), whatsapp: f.whatsapp.value.trim(), who: (f.who.value || '') }));
+      if (!r.error && !r.data.session) { m.className = 'msg ok'; m.textContent = 'Account created. Check your email to confirm it, then log in.'; btn.disabled = false; setMode('in'); m.className = 'msg ok'; m.textContent = 'Account created. Check your email to confirm it, then log in.'; return; }
+    } else r = await sb.auth.signInWithPassword({ email, password });
+    btn.disabled = false;
+    if (r.error) { m.className = 'msg err'; m.textContent = /Invalid login/.test(r.error.message) ? 'Wrong email or password.' : /confirm/i.test(r.error.message) ? 'Please confirm your email first (check your inbox).' : r.error.message; return; }
+  };
+}
+async function ensureClient() {
+  const { data } = await sb.from('glossd_clients').select('*').eq('id', session.user.id).maybeSingle();
+  if (data) return data;
+  let extra = {}; try { extra = JSON.parse(localStorage.getItem('glossd_signup') || '{}'); } catch (e) {}
+  const row = { id: session.user.id, email: session.user.email, name: extra.name || session.user.user_metadata?.name || null, company: extra.who === 'private' ? null : (extra.company || null), whatsapp: extra.whatsapp || null };
+  const { data: d2 } = await sb.from('glossd_clients').insert(row).select().single();
+  return d2 || row;
+}
+async function onSession(s) {
+  session = s;
+  if (!s) { showAuth(); return; }
+  $('#auth').classList.add('hide'); $('#who').classList.remove('hide');
+  $('#whoEmail').textContent = s.user.email;
+  if (MODE === 'admin') {
+    const { data: isA } = await sb.rpc('glossd_is_admin');
+    if (!isA) { $('#dash').classList.remove('hide'); $('#dash').innerHTML = '<div class="empty card"><h2>No admin access</h2><p>This account is not an admin.</p></div>'; return; }
+    $('#dash').classList.remove('hide'); Admin.load(); return;
+  }
+  me = await ensureClient();
+  $('#dash').classList.remove('hide');
+  $('#hi').textContent = 'Hi' + (me.name ? ', ' + me.name.split(' ')[0] : '') + '.';
+  Client.load();
+}
+$('#logout') && ($('#logout').onclick = async () => { await sb.auth.signOut(); location.reload(); });
+
+/* ---------------- CLIENT ---------------- */
+const Client = {
+  cars: [],
+  async load() {
+    const { data } = await sb.from('glossd_cars').select('*').order('created_at', { ascending: false });
+    this.cars = (data || []).filter(c => c.status !== 'uploading' || Date.now() - new Date(c.created_at) < 3600e3);
+    this.plan(); this.render();
+  },
+  plan() {
+    const p = $('#plan'); const month = new Date(); month.setDate(1); month.setHours(0, 0, 0, 0);
+    const used = this.cars.filter(c => c.submitted_at && new Date(c.submitted_at) >= month).length;
+    if (me.plan === 'monthly') p.innerHTML = `<span class="pill gold">DEALER PLAN</span><div style="flex:1;min-width:200px"><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px"><b>${used} of 20 cars this month</b><span class="small">Every car delivered within 48 hours</span></div><div class="bar"><i style="width:${Math.min(100, used / 20 * 100)}%"></i></div></div>`;
+    else p.innerHTML = `<span class="pill">GLOSS PACK</span><div style="flex:1;min-width:200px;font-size:14px"><b>Pay per car.</b> <span class="small">Selling more than 5 cars a month? The dealer plan covers 20 cars for €399.</span></div><a class="btn sec sm" href="${CFG.site}pricing/">See dealer plan</a>`;
+  },
+  async render() {
+    const el = $('#cars');
+    if (!this.cars.length) { el.innerHTML = `<div class="empty card" style="grid-column:1/-1"><div class="ic">${ICON.cam}</div><h2>Send your first car</h2><p>Take the photos right now with your phone, or pick them from your gallery or computer. Studio photos are back within 48 hours.</p><button class="btn pri lg" data-new>${ICON.plus} New car</button></div>`; return; }
+    el.innerHTML = this.cars.map(c => {
+      const st = STEP[c.status];
+      return `<article class="card car" data-id="${c.id}"><div class="ph" data-cover><span class="badge st s-${c.status}">${STATUS[c.status]}</span></div><div class="bd">
+      <h3>${esc(c.title)}</h3>
+      <div class="steps ${c.status === 'ready' ? 'done' : ''}"><i class="${st >= 1 ? 'on' : ''}"></i><i class="${st >= 2 ? 'on' : ''}"></i><i class="${st >= 3 ? 'on' : ''}"></i></div>
+      <div class="meta"><span>${c.photos_in} photo${c.photos_in === 1 ? '' : 's'} sent</span><span>${c.status === 'ready' ? 'Delivered ' + fmt(c.ready_at) : c.status === 'awaiting_payment' ? 'Starts after payment' : 'Ready by ' + fmt(due(c))}</span></div>
+      <div class="thumbs" data-out></div>
+      ${c.status === 'awaiting_payment' ? `<a class="btn pri full" href="${this.payUrl(c)}">Pay to start · €29</a>` : ''}
+      ${c.status === 'ready' ? `<button class="btn ok full" data-zip>${ICON.dl} Download studio photos</button>` : ''}
+      </div></article>`;
+    }).join('');
+    for (const c of this.cars) {
+      const card = el.querySelector(`[data-id="${c.id}"]`);
+      const base = `clients/${c.client_id}/${c.id}`;
+      const outs = c.status === 'ready' ? await listFiles(base + '/out') : [];
+      const ins = await listFiles(base + '/in');
+      const cover = (await signed([(outs[0] || ins[0])].filter(Boolean)))[0];
+      if (cover) card.querySelector('[data-cover]').style.backgroundImage = `url("${cover}")`;
+      if (outs.length) { const u = await signed(outs); card.querySelector('[data-out]').innerHTML = u.slice(0, 8).map(x => `<img src="${x}" data-zoom alt="">`).join(''); }
+      const z = card.querySelector('[data-zip]'); if (z) z.onclick = () => zipDownload(outs, c.title, z);
+    }
+  },
+  payUrl(c) {
+    const s = CFG.stripe; if (!s) return '#';
+    return s + (s.includes('?') ? '&' : '?') + 'prefilled_email=' + encodeURIComponent(session.user.email) + '&client_reference_id=' + c.id;
+  },
+};
+
+/* new car sheet */
+const Sheet = {
+  files: [],
+  open() {
+    this.files = []; const sh = $('#sheet');
+    $('#ncForm').reset(); $('#ncForm').classList.remove('hide'); $('#ncDone').classList.add('hide'); $('#ncProg').classList.add('hide');
+    this.draw(); sh.classList.add('open'); document.body.style.overflow = 'hidden';
+  },
+  close() { $('#sheet').classList.remove('open'); document.body.style.overflow = ''; },
+  draw() {
+    const slots = $('#slots'); const named = SHOTS.map((s, i) => this.files.find(f => f.slot === i));
+    const extras = this.files.filter(f => f.slot == null);
+    slots.innerHTML = SHOTS.map((s, i) => { const f = named[i];
+      return `<label class="slot ${f ? 'has' : ''}" data-slot="${i}">${f ? `<img src="${f.url}" alt=""><span class="ok">${esc(s)}</span><button type="button" class="rm" data-rm="${this.files.indexOf(f)}">×</button>` : `${ICON.cam}<b>${s}</b>`}<input type="file" accept="image/*" capture="environment"></label>`; }).join('') +
+      extras.map(f => `<div class="slot has"><img src="${f.url}" alt=""><button type="button" class="rm" data-rm="${this.files.indexOf(f)}">×</button></div>`).join('');
+    $$('.slot input', slots).forEach(inp => inp.onchange = () => { const fl = inp.files[0]; if (fl) this.add([fl], +inp.closest('.slot').dataset.slot); });
+    $$('[data-rm]', slots).forEach(b => b.onclick = e => { e.preventDefault(); e.stopPropagation(); this.files.splice(+b.dataset.rm, 1); this.draw(); });
+    $('#ncCount').textContent = `${this.files.length} of ${MAXP} photos`;
+    $('#ncSend').disabled = !this.files.length;
+  },
+  add(list, slot) {
+    for (const fl of list) {
+      if (!/^image\//.test(fl.type) && !/\.(heic|heif)$/i.test(fl.name)) continue;
+      if (slot != null) this.files = this.files.filter(f => f.slot !== slot);
+      if (this.files.length >= MAXP) { toast(`Up to ${MAXP} photos per car`); break; }
+      this.files.push({ file: fl, url: URL.createObjectURL(fl), slot: slot ?? null }); slot = null;
+    }
+    this.draw();
+  },
+  async send(e) {
+    e.preventDefault(); const f = e.target;
+    const title = f.title.value.trim(); if (!title) { f.title.focus(); return; }
+    if (!this.files.length) return;
+    $('#ncSend').disabled = true; $('#ncProg').classList.remove('hide');
+    const bar = $('#ncProg i'), lab = $('#ncProgT');
+    const { data: car, error } = await sb.from('glossd_cars').insert({ title, notes: f.notes.value.trim() || null, plate: f.plate.value, status: 'uploading' }).select().single();
+    if (error) { toast('Could not create the car. Try again.'); $('#ncSend').disabled = false; return; }
+    const order = [...this.files].sort((a, b) => (a.slot ?? 99) - (b.slot ?? 99));
+    let ok = 0;
+    for (const [i, it] of order.entries()) {
+      lab.textContent = `Uploading photo ${i + 1} of ${order.length}…`;
+      const blob = await shrink(it.file);
+      const name = String(i + 1).padStart(2, '0') + '-' + (it.slot != null ? SHOTS[it.slot].toLowerCase().replace(/[^a-z0-9]+/g, '-') : 'extra') + '.jpg';
+      const { error: ue } = await sb.storage.from(B).upload(`clients/${session.user.id}/${car.id}/in/${name}`, blob, { contentType: 'image/jpeg', upsert: true });
+      if (!ue) ok++;
+      bar.style.width = ((i + 1) / order.length * 100) + '%';
+    }
+    if (!ok) { toast('Upload failed. Check your connection and try again.'); $('#ncSend').disabled = false; return; }
+    const { data: upd } = await sb.from('glossd_cars').update({ photos_in: ok, status: 'received' }).eq('id', car.id).select().single();
+    f.classList.add('hide'); $('#ncDone').classList.remove('hide');
+    const pay = upd && upd.status === 'awaiting_payment';
+    $('#ncDoneT').textContent = pay ? 'Photos received. Pay to start the studio.' : 'In the studio. Back within 48 hours.';
+    $('#ncDoneP').textContent = pay ? `We have your ${ok} photos. As soon as the payment goes through, your car goes into the studio and you get it back within 48 hours.` : `We have your ${ok} photos. You'll find the studio photos right here, ready by ${fmt(due(upd || car))}.`;
+    $('#ncPay').classList.toggle('hide', !pay); if (pay) $('#ncPay').href = Client.payUrl(upd);
+    Client.load();
+  },
+};
+function bindSheet() {
+  if (!$('#sheet')) return;
+  document.addEventListener('click', e => { if (e.target.closest('[data-new]')) Sheet.open(); });
+  $('#sheet .x').onclick = () => Sheet.close();
+  $('#ncClose').onclick = () => Sheet.close();
+  $('#sheet').addEventListener('click', e => { if (e.target.id === 'sheet') Sheet.close(); });
+  $('#ncGal').onchange = e => { Sheet.add([...e.target.files]); e.target.value = ''; };
+  $('#ncCam').onchange = e => { Sheet.add([...e.target.files]); e.target.value = ''; };
+  $('#ncForm').onsubmit = e => Sheet.send(e);
+}
+
+/* ---------------- ADMIN ---------------- */
+const Admin = {
+  cars: [], clients: {}, tab: 'received',
+  async load() {
+    const [{ data: cars }, { data: cls }] = await Promise.all([
+      sb.from('glossd_cars').select('*').neq('status', 'uploading').order('submitted_at', { ascending: true, nullsFirst: false }),
+      sb.from('glossd_clients').select('*').order('created_at', { ascending: false })]);
+    this.cars = cars || []; this.clients = Object.fromEntries((cls || []).map(c => [c.id, c])); this.clist = cls || [];
+    this.tabs(); this.render();
+  },
+  tabs() {
+    const n = s => this.cars.filter(c => c.status === s).length;
+    const T = [['received', 'New'], ['in_studio', 'In studio'], ['awaiting_payment', 'Awaiting payment'], ['ready', 'Ready'], ['clients', 'Clients']];
+    $('#adTabs').innerHTML = T.map(([k, l]) => `<button data-t="${k}" class="${this.tab === k ? 'on' : ''}">${l}${k !== 'clients' && n(k) ? `<b>${n(k)}</b>` : k === 'clients' ? `<b>${this.clist.length}</b>` : ''}</button>`).join('');
+    $$('#adTabs button').forEach(b => b.onclick = () => { this.tab = b.dataset.t; this.tabs(); this.render(); });
+  },
+  async render() {
+    const el = $('#adList');
+    if (this.tab === 'clients') {
+      el.innerHTML = `<table class="cl"><tr><th>Client</th><th>Contact</th><th>Cars</th><th>Plan</th></tr>${this.clist.map(c => `<tr><td><b>${esc(c.company || c.name || '—')}</b><div class="small">${esc(c.name || '')}</div></td><td>${esc(c.email)}<div class="small">${esc(c.whatsapp || '')}</div></td><td>${this.cars.filter(x => x.client_id === c.id).length}</td><td><select data-plan="${c.id}"><option value="pack" ${c.plan === 'pack' ? 'selected' : ''}>Gloss Pack</option><option value="monthly" ${c.plan === 'monthly' ? 'selected' : ''}>Dealer plan</option></select></td></tr>`).join('')}</table>`;
+      $$('[data-plan]').forEach(s => s.onchange = async () => { const { error } = await sb.from('glossd_clients').update({ plan: s.value }).eq('id', s.dataset.plan); toast(error ? 'Could not save' : 'Plan updated'); });
+      return;
+    }
+    const list = this.cars.filter(c => c.status === this.tab);
+    if (this.tab === 'ready') list.reverse();
+    if (!list.length) { el.innerHTML = '<div class="empty card"><h2>Nothing here</h2><p>All clear.</p></div>'; return; }
+    el.innerHTML = list.map(c => { const cl = this.clients[c.client_id] || {}; const d = due(c), left = (d - Date.now()) / 3600e3;
+      return `<article class="card ad-car" data-id="${c.id}"><div class="h"><div><h3>${esc(c.title)}</h3><div class="cl">${esc(cl.company || cl.name || cl.email || '')} · ${esc(cl.email || '')}${cl.whatsapp ? ' · ' + esc(cl.whatsapp) : ''} · ${cl.plan === 'monthly' ? 'Dealer plan' : 'Gloss Pack'}</div></div>
+      ${c.status === 'ready' ? `<span class="due" style="background:#E7F6EE;color:#0B6B3D">Delivered ${fmt(c.ready_at)}</span>` : c.status === 'awaiting_payment' ? '<span class="due" style="background:#FFF4DE;color:#8A5A00">Check Stripe for payment</span>' : `<span class="due ${left < 6 ? 'late' : ''}">${left > 0 ? 'Due in ' + Math.floor(left) + 'h' : 'Late by ' + Math.ceil(-left) + 'h'} · ${fmt(d)}</span>`}</div>
+      <div class="small">Plate: <b>${{ keep: 'keep as is', blur: 'blur it', logo: 'dealer logo on plate' }[c.plate]}</b> · ${c.photos_in} photos in · ${c.photos_out} studio photos out</div>
+      ${c.notes ? `<div class="note">${esc(c.notes)}</div>` : ''}
+      <div class="lbl">Client photos</div><div class="grid" data-in></div>
+      <div class="lbl">Studio photos</div><div class="grid" data-out><span class="small">None yet</span></div>
+      <div class="acts">
+        <button class="btn sec sm" data-dlin>${ICON.dl} Download originals</button>
+        <label class="btn pri sm">${ICON.plus} Upload studio photos<input type="file" accept="image/*" multiple hidden data-up></label>
+        ${c.status === 'awaiting_payment' ? '<button class="btn sec sm" data-st="received">Mark paid</button>' : ''}
+        ${c.status === 'received' ? '<button class="btn sec sm" data-st="in_studio">Mark in studio</button>' : ''}
+        ${c.status !== 'ready' ? '<button class="btn ok sm" data-st="ready">Mark ready</button>' : ''}
+        ${cl.whatsapp ? `<a class="btn sec sm" target="_blank" rel="noopener" href="https://wa.me/${cl.whatsapp.replace(/\D/g, '')}?text=${encodeURIComponent(`Hi ${(cl.name || '').split(' ')[0]}, your studio photos of the ${c.title} are ready. Download them here: ${CFG.site}app/`)}">${ICON.wa} Tell client</a>` : ''}
+        <a class="btn sec sm" href="mailto:${esc(cl.email)}?subject=${encodeURIComponent('Your studio photos are ready · Glossd')}&body=${encodeURIComponent(`Hi ${(cl.name || '').split(' ')[0]},\n\nThe studio photos of your ${c.title} are ready. Download them here: ${CFG.site}app/\n\nGlossd`)}">Email client</a>
+      </div></article>`; }).join('');
+    for (const c of list) {
+      const card = el.querySelector(`[data-id="${c.id}"]`), base = `clients/${c.client_id}/${c.id}`;
+      const ins = await listFiles(base + '/in'), outs = await listFiles(base + '/out');
+      const [ui, uo] = await Promise.all([signed(ins), signed(outs)]);
+      card.querySelector('[data-in]').innerHTML = ui.map(x => `<img src="${x}" data-zoom alt="">`).join('') || '<span class="small">No photos</span>';
+      if (uo.length) card.querySelector('[data-out]').innerHTML = uo.map(x => `<img src="${x}" data-zoom alt="">`).join('');
+      const b = card.querySelector('[data-dlin]'); b.onclick = () => zipDownload(ins, c.title + '-originals', b);
+      card.querySelector('[data-up]').onchange = async e => {
+        const fs = [...e.target.files]; if (!fs.length) return; let n = outs.length;
+        toast(`Uploading ${fs.length} photos…`);
+        for (const fl of fs) { n++; const ext = (fl.name.split('.').pop() || 'jpg').toLowerCase();
+          await sb.storage.from(B).upload(`${base}/out/studio-${String(n).padStart(2, '0')}.${ext}`, fl, { contentType: fl.type || 'image/jpeg', upsert: true }); }
+        await sb.from('glossd_cars').update({ photos_out: n, status: c.status === 'received' ? 'in_studio' : c.status }).eq('id', c.id);
+        toast('Studio photos uploaded'); this.load();
+      };
+      $$('[data-st]', card).forEach(btn => btn.onclick = async () => {
+        if (btn.dataset.st === 'ready' && !outs.length && !confirmReady()) return;
+        const { error } = await sb.from('glossd_cars').update({ status: btn.dataset.st }).eq('id', c.id); toast(error ? 'Could not update' : 'Updated'); this.load(); });
+    }
+  },
+};
+function confirmReady() { toast('Upload the studio photos first'); return false; }
+
+/* boot */
+bindAuth(); bindSheet();
+sb.auth.getSession().then(({ data }) => onSession(data.session));
+sb.auth.onAuthStateChange((ev, s) => { if (ev === 'SIGNED_IN' && !session) onSession(s); if (ev === 'SIGNED_OUT') onSession(null); });
+})();
