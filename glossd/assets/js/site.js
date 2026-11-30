@@ -134,14 +134,14 @@ window.GLOSSD = {
       if (v) { aI.style.animation = 'none'; void aI.offsetWidth; aI.style.animation = '';
         sw.classList.remove('flashing'); void sw.offsetWidth; sw.classList.add('flashing');
         timers.push(setTimeout(() => { plusT = setInterval(plus, 170); count(c.hi, eye, 1900).then(() => { clearInterval(plusT); bump(eye.parentElement); }); count(c.hi, sV, 1900); }, 480));
-        let t = 900; c.msgs.forEach((m, i) => { const ty = $(`.sw-typing[data-i="${i}"]`, msgs), ms = $(`.sw-msg[data-i="${i}"]`, msgs);
-          timers.push(setTimeout(() => ty.classList.add('show'), t)); t += 850;
+        let t = 1200; c.msgs.forEach((m, i) => { const ty = $(`.sw-typing[data-i="${i}"]`, msgs), ms = $(`.sw-msg[data-i="${i}"]`, msgs);
+          timers.push(setTimeout(() => ty.classList.add('show'), t)); t += 1000;
           timers.push(setTimeout(() => { ty.classList.remove('show'); ms.classList.add('show'); cnt.textContent = (i + 1) + ' new'; sM.textContent = i + 1; bump(cnt); }, t)); t += 320; });
       } else { count(c.lo, eye, 500); count(c.lo, sV, 500); cnt.textContent = '0 new'; sM.textContent = '0'; }
     };
-    const load = i => { cur = i; const c = cars[i]; bI.src = c.b; aI.src = c.a; bI.alt = c.name + ' on a dealer lot'; aI.alt = c.name + ' in a Glossd studio photo';
+    const load = i => { cur = i; const c = cars[i]; stage.classList.add('swap'); setTimeout(() => stage.classList.remove('swap'), 450); bI.src = c.b; aI.src = c.a; bI.alt = c.name + ' on a dealer lot'; aI.alt = c.name + ' in a Glossd studio photo';
       $$('.sw-cars button', sw).forEach((b, j) => b.classList.toggle('act', j === i)); renderMsgs(c); eye.textContent = c.lo; sV.textContent = c.lo; cnt.textContent = '0 new'; sM.textContent = '0';
-      $('.sw-name', sw).textContent = c.name + (c.real ? ' · real dealer listing' : ' · sample car'); set(false, false); if (touched) setTimeout(() => set(true), 350); };
+      $('.sw-name', sw).textContent = c.name + (c.real ? ' · real dealer listing' : ' · sample car'); set(false, false); sw.classList.remove('used'); };
     $$('.sw-cars button', sw).forEach((b, j) => b.onclick = () => load(j));
     vB.onclick = () => set(false); vA.onclick = () => set(true); stage.onclick = () => set(!on);
     cars.forEach(c => { const i = new Image(); i.src = c.a; });

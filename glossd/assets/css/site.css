@@ -306,7 +306,7 @@ footer.ft{background:var(--ink);color:#AEB7CB;padding:70px 0 34px;font-size:14.5
 .sw-stage .b{transition:opacity .5s,filter .6s}
 .sw-stage .a{opacity:0}
 .sw.on .sw-stage .b{opacity:0;filter:blur(8px)}
-.sw.on .sw-stage .a{animation:swlights .8s cubic-bezier(.2,.8,.2,1) forwards}
+.sw.on .sw-stage .a{animation:swlights 1.2s cubic-bezier(.25,.8,.25,1) forwards}
 @keyframes swlights{0%{opacity:0;filter:brightness(.7);transform:scale(1.05)}35%{opacity:1;filter:brightness(1.15)}100%{opacity:1;filter:brightness(1);transform:none}}
 .sw-flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:3}
 .sw.flashing .sw-flash{animation:swfl .5s ease-out}
@@ -506,3 +506,9 @@ footer.ft{background:var(--ink);color:#AEB7CB;padding:70px 0 34px;font-size:14.5
 .hdr .cta .btn.sec{display:none}
 .float.f1{left:auto;right:-70px;top:14%}.float.f2{right:-110px;top:50%}.float.f3{left:-40px;bottom:10%}
 @media(min-width:981px){.hero:not(.page) .bg img{opacity:.5}}
+
+.sw-stage .b{transition:opacity .9s ease,filter .9s ease}
+.sw-stage.swap img{animation:swapin .45s ease}
+@keyframes swapin{from{opacity:.25}to{opacity:1}}
+.sw-inbox{min-height:330px}
+@media(max-width:980px){.sw-inbox{min-height:300px}}
