@@ -14,11 +14,28 @@ const ICON = {
   plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
   wa: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2z"/></svg>',
 };
-const STATUS = { uploading: 'Uploading', awaiting_payment: 'Awaiting payment', received: 'Received', in_studio: 'In the studio', ready: 'Ready' };
+const BRAND = CFG.brand || 'glossd';
+const T = Object.assign({
+  status: { uploading: 'Uploading', awaiting_payment: 'Awaiting payment', received: 'Received', in_studio: 'In the studio', ready: 'Ready' },
+  shots: ['Front 3/4', 'Side', 'Rear 3/4', 'Front', 'Rear', 'Wheel', 'Interior', 'Dashboard'], maxp: 12, locale: 'en-GB', zip: 'glossd',
+  preparing: 'Preparing…', dlFail: 'Download failed. Try again.', create: 'Create my account', login: 'Log in',
+  created: 'Account created. Check your email to confirm it, then log in.', wrong: 'Wrong email or password.', confirm: 'Please confirm your email first (check your inbox).',
+  hi: 'Hi', item: 'car', items: 'cars', newItem: 'New car',
+  planMonthly: (u) => `<span class="pill gold">DEALER PLAN</span><div style="flex:1;min-width:200px"><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px"><b>${u} of 20 cars this month</b><span class="small">Every car delivered within 48 hours</span></div><div class="bar"><i style="width:${Math.min(100, u / 20 * 100)}%"></i></div></div>`,
+  planPack: () => `<span class="pill">GLOSS PACK</span><div style="flex:1;min-width:200px;font-size:14px"><b>Pay per car.</b> <span class="small">Selling more than 5 cars a month? The dealer plan covers 20 cars for €399.</span></div><a class="btn sec sm" href="${CFG.site}pricing/">See dealer plan</a>`,
+  emptyH: 'Send your first car', emptyP: 'Take the photos right now with your phone, or pick them from your gallery or computer. Studio photos are back within 48 hours.',
+  sent: n => `${n} photo${n === 1 ? '' : 's'} sent`, delivered: 'Delivered ', afterPay: 'Starts after payment', readyBy: 'Ready by ',
+  pay: 'Pay to start · €29', noPayLink: 'Payment link on its way', download: 'Download studio photos',
+  count: (n, m) => `${n} of ${m} photos`, maxMsg: m => `Up to ${m} photos per car`, createFail: 'Could not create the car. Try again.',
+  uploading: (i, n) => `Uploading photo ${i} of ${n}…`, upFail: 'Upload failed. Check your connection and try again.',
+  doneT: p => p ? 'Photos received. Pay to start the studio.' : 'In the studio. Back within 48 hours.',
+  doneP: (p, n, d) => p ? `We have your ${n} photos. As soon as the payment goes through, your car goes into the studio and you get it back within 48 hours.` : `We have your ${n} photos. You'll find the studio photos right here, ready by ${d}.`,
+}, CFG.t || {});
+const STATUS = T.status;
 const STEP = { uploading: 0, awaiting_payment: 0, received: 1, in_studio: 2, ready: 3 };
-const SHOTS = ['Front 3/4', 'Side', 'Rear 3/4', 'Front', 'Rear', 'Wheel', 'Interior', 'Dashboard'];
-const MAXP = 12;
-const fmt = d => new Date(d).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const SHOTS = T.shots;
+const MAXP = T.maxp;
+const fmt = d => new Date(d).toLocaleString(T.locale, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const due = c => new Date(new Date(c.submitted_at || c.created_at).getTime() + 48 * 3600e3);
 
 function toast(t) { let e = $('.toast'); if (!e) { e = document.createElement('div'); e.className = 'toast'; document.body.append(e); } e.textContent = t; e.classList.add('on'); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove('on'), 2600); }
@@ -42,14 +59,14 @@ async function signed(paths, dl) {
   return (data || []).map(d => d.signedUrl);
 }
 async function zipDownload(paths, name, btn) {
-  const old = btn.innerHTML; btn.disabled = true; btn.textContent = 'Preparing…';
+  const old = btn.innerHTML; btn.disabled = true; btn.textContent = T.preparing;
   try {
     const urls = await signed(paths); const z = new JSZip();
     let n = 0;
     for (const [i, url] of urls.entries()) { const b = await fetch(url).then(r => r.blob()); z.file(paths[i].split('/').pop(), b); btn.textContent = `Preparing ${++n}/${urls.length}…`; }
     const blob = await z.generateAsync({ type: 'blob' });
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name.replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-') + '-glossd.zip'; a.click();
-  } catch (e) { toast('Download failed. Try again.'); }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name.replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-') + '-' + T.zip + '.zip'; a.click();
+  } catch (e) { toast(T.dlFail); }
   btn.disabled = false; btn.innerHTML = old;
 }
 
@@ -61,7 +78,7 @@ function showAuth() {
 function bindAuth() {
   const box = $('#auth'); if (!box) return;
   let mode = 'up';
-  const setMode = m => { mode = m; $$('.tabs button', box).forEach(b => b.classList.toggle('on', b.dataset.m === m)); $$('[data-up]', box).forEach(e => e.classList.toggle('hide', m !== 'up')); $('#authBtn').textContent = m === 'up' ? 'Create my account' : 'Log in'; $('#authMsg').className = 'hide'; };
+  const setMode = m => { mode = m; $$('.tabs button', box).forEach(b => b.classList.toggle('on', b.dataset.m === m)); $$('[data-up]', box).forEach(e => e.classList.toggle('hide', m !== 'up')); $('#authBtn').textContent = m === 'up' ? T.create : T.login; $('#authMsg').className = 'hide'; };
   $$('.tabs button', box).forEach(b => b.onclick = () => setMode(b.dataset.m));
   if (MODE === 'admin' || /login/.test(location.hash)) setMode('in');
   $('#authForm').onsubmit = async e => {
@@ -72,10 +89,10 @@ function bindAuth() {
     if (mode === 'up') {
       r = await sb.auth.signUp({ email, password, options: { data: { name: f.name.value.trim() } } });
       if (!r.error && r.data.user) localStorage.setItem('glossd_signup', JSON.stringify({ name: f.name.value.trim(), company: f.company.value.trim(), whatsapp: f.whatsapp.value.trim(), who: (f.who.value || '') }));
-      if (!r.error && !r.data.session) { m.className = 'msg ok'; m.textContent = 'Account created. Check your email to confirm it, then log in.'; btn.disabled = false; setMode('in'); m.className = 'msg ok'; m.textContent = 'Account created. Check your email to confirm it, then log in.'; return; }
+      if (!r.error && !r.data.session) { m.className = 'msg ok'; btn.disabled = false; setMode('in'); m.className = 'msg ok'; m.textContent = T.created; return; }
     } else r = await sb.auth.signInWithPassword({ email, password });
     btn.disabled = false;
-    if (r.error) { m.className = 'msg err'; m.textContent = /Invalid login/.test(r.error.message) ? 'Wrong email or password.' : /confirm/i.test(r.error.message) ? 'Please confirm your email first (check your inbox).' : r.error.message; return; }
+    if (r.error) { m.className = 'msg err'; m.textContent = /Invalid login/.test(r.error.message) ? T.wrong : /confirm/i.test(r.error.message) ? T.confirm : r.error.message; return; }
   };
 }
 async function ensureClient() {
@@ -100,7 +117,7 @@ async function onSession(s) {
   }
   me = await ensureClient();
   $('#dash').classList.remove('hide');
-  $('#hi').textContent = 'Hi' + (me.name ? ', ' + me.name.split(' ')[0] : '') + '.';
+  $('#hi').textContent = T.hi + (me.name ? ', ' + me.name.split(' ')[0] : '') + '.';
   Client.load();
 }
 $('#logout') && ($('#logout').onclick = async () => { await sb.auth.signOut(); location.reload(); });
@@ -109,28 +126,27 @@ $('#logout') && ($('#logout').onclick = async () => { await sb.auth.signOut(); l
 const Client = {
   cars: [],
   async load() {
-    const { data } = await sb.from('glossd_cars').select('*').order('created_at', { ascending: false });
+    const { data } = await sb.from('glossd_cars').select('*').eq('brand', BRAND).order('created_at', { ascending: false });
     this.cars = (data || []).filter(c => c.status !== 'uploading' || Date.now() - new Date(c.created_at) < 3600e3);
     this.plan(); this.render();
   },
   plan() {
     const p = $('#plan'); const month = new Date(); month.setDate(1); month.setHours(0, 0, 0, 0);
     const used = this.cars.filter(c => c.submitted_at && new Date(c.submitted_at) >= month).length;
-    if (me.plan === 'monthly') p.innerHTML = `<span class="pill gold">DEALER PLAN</span><div style="flex:1;min-width:200px"><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px"><b>${used} of 20 cars this month</b><span class="small">Every car delivered within 48 hours</span></div><div class="bar"><i style="width:${Math.min(100, used / 20 * 100)}%"></i></div></div>`;
-    else p.innerHTML = `<span class="pill">GLOSS PACK</span><div style="flex:1;min-width:200px;font-size:14px"><b>Pay per car.</b> <span class="small">Selling more than 5 cars a month? The dealer plan covers 20 cars for €399.</span></div><a class="btn sec sm" href="${CFG.site}pricing/">See dealer plan</a>`;
+    p.innerHTML = me.plan === 'monthly' ? T.planMonthly(used) : T.planPack();
   },
   async render() {
     const el = $('#cars');
-    if (!this.cars.length) { el.innerHTML = `<div class="empty card" style="grid-column:1/-1"><div class="ic">${ICON.cam}</div><h2>Send your first car</h2><p>Take the photos right now with your phone, or pick them from your gallery or computer. Studio photos are back within 48 hours.</p><button class="btn pri lg" data-new>${ICON.plus} New car</button></div>`; return; }
+    if (!this.cars.length) { el.innerHTML = `<div class="empty card" style="grid-column:1/-1"><div class="ic">${ICON.cam}</div><h2>${T.emptyH}</h2><p>${T.emptyP}</p><button class="btn pri lg" data-new>${ICON.plus} ${T.newItem}</button></div>`; return; }
     el.innerHTML = this.cars.map(c => {
       const st = STEP[c.status];
       return `<article class="card car" data-id="${c.id}"><div class="ph" data-cover><span class="badge st s-${c.status}">${STATUS[c.status]}</span></div><div class="bd">
       <h3>${esc(c.title)}</h3>
       <div class="steps ${c.status === 'ready' ? 'done' : ''}"><i class="${st >= 1 ? 'on' : ''}"></i><i class="${st >= 2 ? 'on' : ''}"></i><i class="${st >= 3 ? 'on' : ''}"></i></div>
-      <div class="meta"><span>${c.photos_in} photo${c.photos_in === 1 ? '' : 's'} sent</span><span>${c.status === 'ready' ? 'Delivered ' + fmt(c.ready_at) : c.status === 'awaiting_payment' ? 'Starts after payment' : 'Ready by ' + fmt(due(c))}</span></div>
+      <div class="meta"><span>${T.sent(c.photos_in)}</span><span>${c.status === 'ready' ? T.delivered + fmt(c.ready_at) : c.status === 'awaiting_payment' ? T.afterPay : T.readyBy + fmt(due(c))}</span></div>
       <div class="thumbs" data-out></div>
-      ${c.status === 'awaiting_payment' ? `<a class="btn pri full" href="${this.payUrl(c)}">Pay to start · €29</a>` : ''}
-      ${c.status === 'ready' ? `<button class="btn ok full" data-zip>${ICON.dl} Download studio photos</button>` : ''}
+      ${c.status === 'awaiting_payment' ? (CFG.stripe ? `<a class="btn pri full" href="${this.payUrl(c)}">${T.pay}</a>` : `<div class="msg ok" style="margin:0">${T.noPayLink}</div>`) : ''}
+      ${c.status === 'ready' ? `<button class="btn ok full" data-zip>${ICON.dl} ${T.download}</button>` : ''}
       </div></article>`;
     }).join('');
     for (const c of this.cars) {
@@ -167,14 +183,14 @@ const Sheet = {
       extras.map(f => `<div class="slot has"><img src="${f.url}" alt=""><button type="button" class="rm" data-rm="${this.files.indexOf(f)}">×</button></div>`).join('');
     $$('.slot input', slots).forEach(inp => inp.onchange = () => { const fl = inp.files[0]; if (fl) this.add([fl], +inp.closest('.slot').dataset.slot); });
     $$('[data-rm]', slots).forEach(b => b.onclick = e => { e.preventDefault(); e.stopPropagation(); this.files.splice(+b.dataset.rm, 1); this.draw(); });
-    $('#ncCount').textContent = `${this.files.length} of ${MAXP} photos`;
+    $('#ncCount').textContent = T.count(this.files.length, MAXP);
     $('#ncSend').disabled = !this.files.length;
   },
   add(list, slot) {
     for (const fl of list) {
       if (!/^image\//.test(fl.type) && !/\.(heic|heif)$/i.test(fl.name)) continue;
       if (slot != null) this.files = this.files.filter(f => f.slot !== slot);
-      if (this.files.length >= MAXP) { toast(`Up to ${MAXP} photos per car`); break; }
+      if (this.files.length >= MAXP) { toast(T.maxMsg(MAXP)); break; }
       this.files.push({ file: fl, url: URL.createObjectURL(fl), slot: slot ?? null }); slot = null;
     }
     this.draw();
@@ -185,25 +201,25 @@ const Sheet = {
     if (!this.files.length) return;
     $('#ncSend').disabled = true; $('#ncProg').classList.remove('hide');
     const bar = $('#ncProg i'), lab = $('#ncProgT');
-    const { data: car, error } = await sb.from('glossd_cars').insert({ title, notes: f.notes.value.trim() || null, plate: f.plate.value, status: 'uploading' }).select().single();
-    if (error) { toast('Could not create the car. Try again.'); $('#ncSend').disabled = false; return; }
+    const { data: car, error } = await sb.from('glossd_cars').insert({ title, brand: BRAND, notes: f.notes.value.trim() || null, plate: f.plate ? f.plate.value : 'keep', options: CFG.options ? CFG.options(f) : {}, status: 'uploading' }).select().single();
+    if (error) { toast(T.createFail); $('#ncSend').disabled = false; return; }
     const order = [...this.files].sort((a, b) => (a.slot ?? 99) - (b.slot ?? 99));
     let ok = 0;
     for (const [i, it] of order.entries()) {
-      lab.textContent = `Uploading photo ${i + 1} of ${order.length}…`;
+      lab.textContent = T.uploading(i + 1, order.length);
       const blob = await shrink(it.file);
-      const name = String(i + 1).padStart(2, '0') + '-' + (it.slot != null ? SHOTS[it.slot].toLowerCase().replace(/[^a-z0-9]+/g, '-') : 'extra') + '.jpg';
+      const name = String(i + 1).padStart(2, '0') + '-' + (it.slot != null ? SHOTS[it.slot].toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-') : 'extra') + '.jpg';
       const { error: ue } = await sb.storage.from(B).upload(`clients/${session.user.id}/${car.id}/in/${name}`, blob, { contentType: 'image/jpeg', upsert: true });
       if (!ue) ok++;
       bar.style.width = ((i + 1) / order.length * 100) + '%';
     }
-    if (!ok) { toast('Upload failed. Check your connection and try again.'); $('#ncSend').disabled = false; return; }
+    if (!ok) { toast(T.upFail); $('#ncSend').disabled = false; return; }
     const { data: upd } = await sb.from('glossd_cars').update({ photos_in: ok, status: 'received' }).eq('id', car.id).select().single();
     f.classList.add('hide'); $('#ncDone').classList.remove('hide');
     const pay = upd && upd.status === 'awaiting_payment';
-    $('#ncDoneT').textContent = pay ? 'Photos received. Pay to start the studio.' : 'In the studio. Back within 48 hours.';
-    $('#ncDoneP').textContent = pay ? `We have your ${ok} photos. As soon as the payment goes through, your car goes into the studio and you get it back within 48 hours.` : `We have your ${ok} photos. You'll find the studio photos right here, ready by ${fmt(due(upd || car))}.`;
-    $('#ncPay').classList.toggle('hide', !pay); if (pay) $('#ncPay').href = Client.payUrl(upd);
+    $('#ncDoneT').textContent = T.doneT(pay);
+    $('#ncDoneP').textContent = T.doneP(pay, ok, fmt(due(upd || car)));
+    $('#ncPay').classList.toggle('hide', !pay || !CFG.stripe); if (pay && CFG.stripe) $('#ncPay').href = Client.payUrl(upd);
     Client.load();
   },
 };
@@ -245,9 +261,9 @@ const Admin = {
     if (this.tab === 'ready') list.reverse();
     if (!list.length) { el.innerHTML = '<div class="empty card"><h2>Nothing here</h2><p>All clear.</p></div>'; return; }
     el.innerHTML = list.map(c => { const cl = this.clients[c.client_id] || {}; const d = due(c), left = (d - Date.now()) / 3600e3;
-      return `<article class="card ad-car" data-id="${c.id}"><div class="h"><div><h3>${esc(c.title)}</h3><div class="cl">${esc(cl.company || cl.name || cl.email || '')} · ${esc(cl.email || '')}${cl.whatsapp ? ' · ' + esc(cl.whatsapp) : ''} · ${cl.plan === 'monthly' ? 'Dealer plan' : 'Gloss Pack'}</div></div>
+      return `<article class="card ad-car" data-id="${c.id}"><div class="h"><div><h3>${c.brand === 'aspeto' ? '<span class="due" style="background:#E4EFE9;color:#02332C;margin-right:8px">Aspeto</span>' : ''}${esc(c.title)}</h3><div class="cl">${esc(cl.company || cl.name || cl.email || '')} · ${esc(cl.email || '')}${cl.whatsapp ? ' · ' + esc(cl.whatsapp) : ''} · ${cl.plan === 'monthly' ? 'Dealer plan' : 'Gloss Pack'}</div></div>
       ${c.status === 'ready' ? `<span class="due" style="background:#E7F6EE;color:#0B6B3D">Delivered ${fmt(c.ready_at)}</span>` : c.status === 'awaiting_payment' ? '<span class="due" style="background:#FFF4DE;color:#8A5A00">Check Stripe for payment</span>' : `<span class="due ${left < 6 ? 'late' : ''}">${left > 0 ? 'Due in ' + Math.floor(left) + 'h' : 'Late by ' + Math.ceil(-left) + 'h'} · ${fmt(d)}</span>`}</div>
-      <div class="small">Plate: <b>${{ keep: 'keep as is', blur: 'blur it', logo: 'dealer logo on plate' }[c.plate]}</b> · ${c.photos_in} photos in · ${c.photos_out} studio photos out</div>
+      <div class="small">${c.brand === 'aspeto' ? `Services: <b>${esc((c.options.services || []).join(', ') || 'enhance')}</b> · Type: <b>${esc(c.options.kind || '-')}</b>` : `Plate: <b>${{ keep: 'keep as is', blur: 'blur it', logo: 'dealer logo on plate' }[c.plate]}</b>`} · ${c.photos_in} photos in · ${c.photos_out} studio photos out</div>
       ${c.notes ? `<div class="note">${esc(c.notes)}</div>` : ''}
       <div class="lbl">Client photos</div><div class="grid" data-in></div>
       <div class="lbl">Studio photos</div><div class="grid" data-out><span class="small">None yet</span></div>
@@ -257,8 +273,8 @@ const Admin = {
         ${c.status === 'awaiting_payment' ? '<button class="btn sec sm" data-st="received">Mark paid</button>' : ''}
         ${c.status === 'received' ? '<button class="btn sec sm" data-st="in_studio">Mark in studio</button>' : ''}
         ${c.status !== 'ready' ? '<button class="btn ok sm" data-st="ready">Mark ready</button>' : ''}
-        ${cl.whatsapp ? `<a class="btn sec sm" target="_blank" rel="noopener" href="https://wa.me/${cl.whatsapp.replace(/\D/g, '')}?text=${encodeURIComponent(`Hi ${(cl.name || '').split(' ')[0]}, your studio photos of the ${c.title} are ready. Download them here: ${CFG.site}app/`)}">${ICON.wa} Tell client</a>` : ''}
-        <a class="btn sec sm" href="mailto:${esc(cl.email)}?subject=${encodeURIComponent('Your studio photos are ready · Glossd')}&body=${encodeURIComponent(`Hi ${(cl.name || '').split(' ')[0]},\n\nThe studio photos of your ${c.title} are ready. Download them here: ${CFG.site}app/\n\nGlossd`)}">Email client</a>
+        ${cl.whatsapp ? `<a class="btn sec sm" target="_blank" rel="noopener" href="https://wa.me/${cl.whatsapp.replace(/\D/g, '')}?text=${encodeURIComponent(c.brand === 'aspeto' ? `Olá ${(cl.name || '').split(' ')[0]}, as fotos do imóvel "${c.title}" estão prontas. Pode descarregá-las aqui: ${CFG.aspetoApp}` : `Hi ${(cl.name || '').split(' ')[0]}, your studio photos of the ${c.title} are ready. Download them here: ${CFG.site}app/`)}">${ICON.wa} Tell client</a>` : ''}
+        <a class="btn sec sm" href="mailto:${esc(cl.email)}?subject=${encodeURIComponent(c.brand === 'aspeto' ? 'As fotos do seu imóvel estão prontas · Aspeto Growth' : 'Your studio photos are ready · Glossd')}&body=${encodeURIComponent(c.brand === 'aspeto' ? `Olá ${(cl.name || '').split(' ')[0]},\n\nAs fotos do imóvel "${c.title}" estão prontas. Pode descarregá-las aqui: ${CFG.aspetoApp}\n\nAspeto Growth` : `Hi ${(cl.name || '').split(' ')[0]},\n\nThe studio photos of your ${c.title} are ready. Download them here: ${CFG.site}app/\n\nGlossd`)}">Email client</a>
       </div></article>`; }).join('');
     for (const c of list) {
       const card = el.querySelector(`[data-id="${c.id}"]`), base = `clients/${c.client_id}/${c.id}`;

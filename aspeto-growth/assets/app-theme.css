@@ -1,0 +1,21 @@
+/* Aspeto Growth colours on top of the shared client area styles */
+:root{--ink:#02332C;--blue:#02332C;--blue2:#0F5A4D;--gold2:#FFEFB3;--bg:#FAF8F2;--line:#E6E2D6}
+body{font-family:Inter,system-ui,sans-serif}
+h1,h2,h3{font-family:Montserrat,Inter,sans-serif}
+.lbl{font-family:Sora,Inter,sans-serif}
+.btn.pri{background:#02332C;box-shadow:0 8px 24px -10px rgba(2,51,44,.6)}
+.btn.pri:hover{background:#0A4A40}
+.logo{font:800 20px/1 Montserrat,sans-serif;letter-spacing:-.03em;color:#fff;display:inline-flex;align-items:baseline}
+.logo i{color:#FFEFB3;font-style:normal}
+.logo em{font:600 10px/1 Sora,sans-serif;letter-spacing:.2em;text-transform:uppercase;color:#FFEFB3;margin-left:9px;padding:4px 7px;border:1px solid rgba(255,239,179,.4);border-radius:99px;align-self:center}
+.plan .pill{background:#E4EFE9;color:#02332C}
+.plan .pill.gold{background:#FFEFB3;color:#02332C}
+.empty .ic{background:linear-gradient(135deg,#02332C,#0F5A4D)}
+.f input:focus,.f textarea:focus{border-color:#02332C;box-shadow:0 0 0 4px rgba(2,51,44,.12)}
+.seg input{accent-color:#02332C}
+.seg label:has(input:checked){border-color:#02332C;box-shadow:0 0 0 3px rgba(2,51,44,.12)}
+.slot svg{color:#02332C}
+.slot:hover{border-color:#02332C}
+.s-received{color:#02332C}
+.auth .art .lbl{color:#FFEFB3}
+.auth .pts svg{color:#FFEFB3}
