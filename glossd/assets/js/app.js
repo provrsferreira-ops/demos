@@ -96,7 +96,7 @@ async function onSession(s) {
   if (MODE === 'admin') {
     const { data: isA } = await sb.rpc('glossd_is_admin');
     if (!isA) { $('#dash').classList.remove('hide'); $('#dash').innerHTML = '<div class="empty card"><h2>No admin access</h2><p>This account is not an admin.</p></div>'; return; }
-    $('#dash').classList.remove('hide'); Admin.load(); return;
+    $('#dash').classList.remove('hide'); Admin.load(); Push.init(); return;
   }
   me = await ensureClient();
   $('#dash').classList.remove('hide');
@@ -288,6 +288,32 @@ const Admin = {
       await sb.from('glossd_cars').update({ photos_out: n, status: x.c.status === 'received' ? 'in_studio' : x.c.status }).eq('id', x.c.id);
       toast(ok === fs.length ? 'Studio photos uploaded' : `${fs.length - ok} upload(s) failed`); this.load();
     });
+  },
+};
+
+/* push notifications for the admin */
+const Push = {
+  async init() {
+    const b = $('#pushBtn'); if (!b) return;
+    if (!('serviceWorker' in navigator) || !('PushManager' in window)) { b.textContent = 'Notifications: add to Home Screen first'; b.disabled = true; return; }
+    const reg = await navigator.serviceWorker.register('sw.js');
+    const sub = await reg.pushManager.getSubscription();
+    if (sub && Notification.permission === 'granted') { b.textContent = 'Notifications on'; b.className = 'btn ok'; }
+    b.onclick = () => this.enable(reg, b);
+  },
+  async enable(reg, b) {
+    b.disabled = true;
+    try {
+      if (await Notification.requestPermission() !== 'granted') { toast('Notifications blocked in the browser settings'); b.disabled = false; return; }
+      const { key } = await fetch(CFG.url + '/functions/v1/glossd-notify?key=vapid').then(r => r.json());
+      const raw = atob(key.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - key.length % 4) % 4));
+      const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: Uint8Array.from(raw, c => c.charCodeAt(0)) });
+      const j = sub.toJSON();
+      const { error } = await sb.from('glossd_push_subs').upsert({ endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth }, { onConflict: 'endpoint', ignoreDuplicates: true });
+      if (error) throw error;
+      b.textContent = 'Notifications on'; b.className = 'btn ok'; toast('You will get a notification for every new car');
+    } catch (e) { toast('Could not turn on notifications'); }
+    b.disabled = false;
   },
 };
 

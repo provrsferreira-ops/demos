@@ -527,3 +527,9 @@ footer.ft{background:var(--ink);color:#AEB7CB;padding:70px 0 34px;font-size:14.5
 .lst-btn{margin-top:8px;background:#2350F0;color:#fff;text-align:center;border-radius:10px;padding:9px;font-weight:700;font-size:13px}
 .lst-row{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px 16px 16px}.lst-row img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px}
 @media(max-width:680px){.prices.two{grid-template-columns:1fr}}
+
+/* before/after inside the hero phone */
+.lst .lst-ba{aspect-ratio:4/3;border-radius:0;box-shadow:none;flex:none}
+.lst .lst-ba .t{top:8px;font-size:9px;padding:4px 8px}.lst .lst-ba .t.l{left:8px}.lst .lst-ba .t.r{right:8px}
+.lst .lst-ba .knob{width:34px;height:34px;font-size:12px}
+.lst .lst-ba .hint{font-size:10px;top:calc(50% + 24px)}
