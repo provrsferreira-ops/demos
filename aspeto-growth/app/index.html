@@ -1,15 +1,17 @@
 <!DOCTYPE html><html lang="pt"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Área de cliente · Aspeto Growth</title><meta name="robots" content="noindex"><meta name="theme-color" content="#02332C">
 <link rel="icon" href="/demos/aspeto-growth/img/favicon.png"><link rel="apple-touch-icon" href="/demos/aspeto-growth/img/icon-180.png"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800&family=Sora:wght@400;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/demos/aspeto-growth/assets/app.css?v=1796773323"><link rel="stylesheet" href="/demos/aspeto-growth/assets/app-theme.css?v=1796773323"></head>
+<link rel="stylesheet" href="/demos/aspeto-growth/assets/app.css?v=1796773646"><link rel="stylesheet" href="/demos/aspeto-growth/assets/app-theme.css?v=1796773646"></head>
 <body data-mode="client"><header class="top"><div class="in"><a href="/demos/aspeto-growth/"><span class="logo">aspeto<i>.</i><em>growth</em></span></a><div class="who hide" id="who"><span class="e">Sessão: <b id="whoEmail"></b></span><button class="btn ghost sm" id="logout">Sair</button></div></div></header>
 <section id="auth" class="auth hide"><div class="art"><img src="/demos/aspeto-growth/img/sala_a.jpg" alt=""><div class="t"><span class="lbl">Área de cliente</span><h1>Os seus imóveis, prontos a publicar.</h1><p>Tire as fotos com o telemóvel ou carregue-as do computador. Recebe-as editadas em 48 horas, tudo no mesmo sítio.</p>
 <div class="pts"><div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Câmara guiada, divisão a divisão</div><div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Fotos editadas em 48 horas</div><div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>O imóvel nunca é alterado</div></div></div></div>
 <div class="form"><div class="box"><span class="lbl">Aspeto Growth</span><h2 style="font-size:28px;margin-top:8px">Bem-vindo</h2>
 <div class="tabs"><button type="button" data-m="up" class="on">Criar conta</button><button type="button" data-m="in">Entrar</button></div><div id="authMsg" class="hide"></div>
 <form id="authForm"><div class="f" data-up><label>O seu nome</label><input name="name" autocomplete="name"></div>
-<div class="f" data-up><label>Sou</label><div class="seg"><label><input type="radio" name="who" value="agency" checked> Imobiliária / consultor</label><label><input type="radio" name="who" value="host"> Alojamento local</label><label><input type="radio" name="who" value="private"> Particular</label></div></div>
-<div class="row2" data-up><div class="f"><label>Empresa (opcional)</label><input name="company" autocomplete="organization"></div><div class="f"><label>WhatsApp</label><input name="whatsapp" type="tel" autocomplete="tel" placeholder="+351…"></div></div>
+<div class="f" data-up><label>Sou</label><div class="seg"><label><input type="radio" name="who" value="consultor" checked> Consultor, particular ou anfitrião</label><label><input type="radio" name="who" value="director"> Diretor de agência</label></div></div>
+<div class="f hide" data-up data-dir><label>Nome da agência</label><input name="agency" maxlength="120" placeholder="ex.: Casas do Centro, Aveiro"><span class="small">Cria o espaço da equipa. Depois convida os consultores com um link e a agência paga um só plano.</span></div>
+<div class="row2" data-up><div class="f"><label>Empresa ou rede (opcional)</label><input name="company" autocomplete="organization" placeholder="ex.: RE/MAX Aveiro"></div><div class="f"><label>WhatsApp</label><input name="whatsapp" type="tel" autocomplete="tel" placeholder="+351…"></div></div>
+<div class="msg ok hide" id="inviteNote">Foi convidado para a equipa de uma agência. Crie a conta ou entre para se juntar.</div>
 <div class="f"><label>Email</label><input name="email" type="email" required autocomplete="email"></div>
 <div class="f"><label>Palavra-passe</label><input name="password" type="password" required minlength="8" autocomplete="current-password" placeholder="Pelo menos 8 caracteres"></div>
 <button class="btn pri full lg" id="authBtn">Criar a minha conta</button><p class="small" style="margin-top:12px;text-align:center">Esqueceu-se da palavra-passe? <a href="https://wa.me/351917261141">Fale connosco no WhatsApp</a></p></form></div></div></section><section id="dash" class="wrap hide"><div class="hello"><div><span class="lbl">Área de cliente</span><h1 id="hi">Olá.</h1></div><button class="btn pri lg new" data-new><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg> Novo imóvel</button></div>
@@ -24,7 +26,7 @@
 <div id="ncProg" class="hide"><div class="small" id="ncProgT">A enviar…</div><div class="prog"><i></i></div></div>
 <button class="btn pri full lg" id="ncSend" disabled>Enviar para edição</button><p class="small" style="text-align:center;margin-top:10px">Editadas em 48 horas. O imóvel nunca é alterado.</p></form>
 <div id="ncDone" class="done hide"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg></div><h2 id="ncDoneT" style="font-size:24px">Recebido.</h2><p class="small" id="ncDoneP" style="max-width:420px;margin:8px auto 20px;font-size:14px"></p><a class="btn pri lg hide" id="ncPay" href="#">Pagar €49</a> <button class="btn sec lg" id="ncClose" type="button">Feito</button></div></div></div>
-<script>window.GLOSSD_APP={url:'https://czpmrmyubbqofzcbmgdb.supabase.co',key:'sb_publishable_AdfnVFYozK79nudKomuxww_-924Ep-5',site:'https://provrsferreira-ops.github.io/demos/aspeto-growth/',brand:'aspeto',stripe:'https://buy.stripe.com/bJebJ1arwh196HBbO8fw40b',wa:'351917261141',windowDays:90,
+<script>window.GLOSSD_APP={url:'https://czpmrmyubbqofzcbmgdb.supabase.co',key:'sb_publishable_AdfnVFYozK79nudKomuxww_-924Ep-5',site:'https://provrsferreira-ops.github.io/demos/aspeto-growth/',brand:'aspeto',stripe:'https://buy.stripe.com/bJebJ1arwh196HBbO8fw40b',team:true,dropzone:true,checkout:true,agencyPage:'../agencias/',wa:'351917261141',windowDays:90,
 levels:[{name:'Bronze',icon:'🥉',min:0,price:49,link:'https://buy.stripe.com/bJebJ1arwh196HBbO8fw40b'},{name:'Prata',icon:'🥈',min:3,price:44,link:''},{name:'Ouro',icon:'🥇',min:6,price:39,link:''},{name:'Diamante',icon:'💎',min:10,price:34,link:''}],
 monthly:{name:'Plano Consultor',price:99,quota:5,trigger:140,href:'https://wa.me/351917261141?text='+encodeURIComponent('Olá Aspeto Growth, quero mudar para o Plano Consultor (€99/mês, até 5 imóveis).')},
 agency:{name:'Plano Agência',price:490,quota:15,href:'../agencias/'},stripe2:'https://buy.stripe.com/aFa7sL8joh194ztg4ofw40c',
@@ -41,8 +43,26 @@ t:{
   pay: 'Pagar €49 e começar', noPayLink: 'Vamos enviar-lhe o link de pagamento em breve.', download: 'Descarregar fotos',
   pay2: 'Pagar os 2 por €89', pay2Text: '<b>Tem 2 imóveis por pagar.</b> Pague os dois juntos por €89 em vez de €98.', paidToast: 'Pagamento recebido. O imóvel entra em edição.',
   stagingNote: 'Staging virtual pedido: €19 por foto. Enviamos o valor final depois de vermos as fotos.',
+  payAllH: (n, t) => `${n} imóve${n === 1 ? 'l' : 'is'} por pagar · €${t}`,
+  payAllP: q => q.full > q.total ? `Com o seu nível ${q.level.name} poupa €${q.full - q.total}. Pague tudo de uma vez; a edição começa logo a seguir.` : 'Pague tudo de uma vez; a edição começa logo a seguir.',
+  payAllBtn: t => `Pagar €${t}`, payThis: t => `Pagar e começar · €${t}`,
+  dropH: 'Arraste para aqui as fotos de um imóvel', dropP: 'Ou clique para escolher do computador. Recebe-as editadas em 48 horas, prontas a publicar.',
+  autoTitle: n => `Imóvel ${n}`,
+  previewBadge: 'Pré-visualização', previewNote: 'Já editámos uma foto para ver como fica. Pague para desbloquear todas, sem marca de água.',
+  mySpace: 'Os meus imóveis', createTeam: 'Criar equipa da agência', agencyNameQ: 'Nome da agência:', consultant: 'Consultor', director: 'diretor(a)',
+  joined: n => `Entrou na equipa ${n}.`, badInvite: 'Este convite já não é válido.',
+  memberPaid: 'Os imóveis que enviar neste espaço são pagos pela agência.', memberNoPlan: 'A agência ainda não tem plano ativo. Os imóveis enviados aqui ficam a aguardar.',
+  teamPlan: (u, q) => `<b>${u} de ${q} imóveis</b> usados este mês pela equipa`, teamNoPlan: 'Plano da agência por ativar. Convide a equipa e marque a reunião.',
+  left: 'imóveis disponíveis', activate: 'Ativar plano da agência',
+  inviteH: 'Convidar consultores', inviteP: 'Quem entrar por este link envia imóveis pagos pela agência.', copy: 'Copiar', copied: 'Link copiado',
+  inviteMsg: (n, l) => `Olá! A ${n} usa a Aspeto Growth para as fotos dos imóveis. Entra na equipa por este link: ${l}`,
+  team: 'Equipa', thisMonth: 'este mês',
+  credits: n => `Tem ${n} imóve${n === 1 ? 'l' : 'is'} grátis. O próximo que enviar não paga.`,
+  refH: 'Convide um colega: ganham os dois 1 imóvel grátis', refP: 'Quando ele pagar o primeiro imóvel, os dois recebem 1 imóvel grátis.',
+  refMsg: l => `Uso a Aspeto Growth para as fotos dos meus imóveis: tiro com o telemóvel e recebo-as editadas em 48 horas. Cria conta por aqui e ganhamos os dois 1 imóvel grátis: ${l}`,
+  teamHint: 'Trabalha numa agência?',
   level: 'Nível', yourPrice: p => `O seu preço agora: <b>€${p} por imóvel</b>`, savedLabel: 'poupados até agora',
-  toNext: (k, nx) => `Faltam <b>${k} imóve${k === 1 ? 'l' : 'is'}</b> para o nível ${nx.name}: €${nx.price} por imóvel. Conta o que pagou nos últimos 90 dias.`,
+  toNext: (k, nx) => `Faltam <b>${k} imóve${k === 1 ? 'l' : 'is'}</b> para ${nx.name}: €${nx.price} por imóvel`,
   maxLevel: 'Está no nível mais alto. Mantenha-o enviando imóveis todos os meses.',
   unlocked: lv => `Desbloqueou o nível ${lv.name}!`,
   nudge: (s, n, plan) => `Este mês pagou <b>€${s}</b> por ${n} imóve${n === 1 ? 'l' : 'is'}. Com o ${plan.name} pagaria <b>€${plan.price}</b> e tratávamos de tudo.`,
@@ -55,5 +75,6 @@ t:{
   doneP: (p, n, d) => p ? `Temos as suas ${n} fotos. Assim que o pagamento passar, o imóvel entra em edição e fica pronto em 48 horas. Tem outro imóvel? Envie-o primeiro e pague os 2 por €89.` : `Temos as suas ${n} fotos. Vai encontrá-las editadas aqui, prontas até ${d}.`,
 },
 options:f=>({kind:(f.querySelector('[name=kind]:checked')||{}).value||'',services:['melhorar',...[...f.querySelectorAll('[name=svc]:checked')].map(x=>x.value)]})};</script>
+<script>(function(){var f=document.getElementById('authForm');if(!f)return;var d=f.querySelector('[data-dir]');f.querySelectorAll('[name=who]').forEach(function(r){r.addEventListener('change',function(){d.classList.toggle('hide',f.who.value!=='director')})});if(/[?&]convite=/.test(location.search)){document.getElementById('inviteNote').classList.remove('hide');f.querySelector('[value=director]').closest('label').classList.add('hide')}})();</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
-<script src="/demos/aspeto-growth/assets/app.js?v=1796773323"></script></body></html>
+<script src="/demos/aspeto-growth/assets/app.js?v=1796773646"></script></body></html>
