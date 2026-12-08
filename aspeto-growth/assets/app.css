@@ -167,3 +167,5 @@ table.cl td,table.cl th{padding:12px;border-bottom:1px solid var(--line);text-al
 .cf-card{background:#fff;border-radius:22px;padding:28px 34px;display:grid;gap:6px;justify-items:center;font-size:40px;box-shadow:0 30px 60px -20px rgba(0,0,0,.4);animation:pop .5s cubic-bezier(.2,1.6,.4,1)}
 .cf-card b{font:800 22px Montserrat,Inter,sans-serif}.cf-card span{font-size:15px;color:var(--mut)}
 .cf-card span b{font:inherit;font-weight:700;color:var(--txt)}
+.plan:has(.lv){display:block}
+.lv{width:100%}.lv-steps{margin-top:4px}.lv-step{min-height:72px;align-content:center}
