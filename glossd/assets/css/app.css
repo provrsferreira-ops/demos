@@ -148,3 +148,5 @@ table.cl td,table.cl th{padding:12px;border-bottom:1px solid var(--line);text-al
  .slots{grid-template-columns:repeat(2,1fr)}
  .top .who span.e{display:none}
 }
+.qa{display:grid;gap:6px;background:#F7F6F2;border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:13px}
+.qa label{display:flex;gap:8px;align-items:center;cursor:pointer}.qa input{accent-color:var(--ok)}

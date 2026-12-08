@@ -21,7 +21,7 @@ const T = Object.assign({
   preparing: 'Preparing…', dlFail: 'Download failed. Try again.', create: 'Create my account', login: 'Log in',
   created: 'Account created. Check your email to confirm it, then log in.', wrong: 'Wrong email or password.', confirm: 'Please confirm your email first (check your inbox).',
   hi: 'Hi', item: 'car', items: 'cars', newItem: 'New car',
-  planMonthly: (u) => `<span class="pill gold">DEALER PLAN</span><div style="flex:1;min-width:200px"><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px"><b>${u} of 20 cars this month</b><span class="small">Every car delivered within 48 hours</span></div><div class="bar"><i style="width:${Math.min(100, u / 20 * 100)}%"></i></div></div>`,
+  planMonthly: (u, q = 20) => `<span class="pill gold">DEALER PLAN</span><div style="flex:1;min-width:200px"><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px"><b>${u} of ${q} cars this month</b><span class="small">Every car delivered within 48 hours</span></div><div class="bar"><i style="width:${Math.min(100, u / q * 100)}%"></i></div></div>`,
   planPack: () => `<span class="pill">GLOSS PACK</span><div style="flex:1;min-width:200px;font-size:14px"><b>Pay per car.</b> <span class="small">Selling more than 5 cars a month? The dealer plan covers 20 cars for €399.</span></div><a class="btn sec sm" href="${CFG.site}pricing/">See dealer plan</a>`,
   emptyH: 'Send your first car', emptyP: 'Take the photos right now with your phone, or pick them from your gallery or computer. Studio photos are back within 48 hours.',
   sent: n => `${n} photo${n === 1 ? '' : 's'} sent`, delivered: 'Delivered ', afterPay: 'Starts after payment', readyBy: 'Ready by ',
@@ -117,6 +117,9 @@ async function onSession(s) {
   }
   me = await ensureClient();
   $('#dash').classList.remove('hide');
+  const qs = new URLSearchParams(location.search);
+  if (qs.get('pago')) { toast(T.paidToast || 'Payment received'); setTimeout(() => Client.load(), 6000); history.replaceState(null, '', location.pathname); }
+  if (qs.get('pack') && $('#sheet')) { setTimeout(() => Sheet.open(), 400); history.replaceState(null, '', location.pathname); }
   $('#hi').textContent = T.hi + (me.name ? ', ' + me.name.split(' ')[0] : '') + '.';
   Client.load();
 }
@@ -133,17 +136,20 @@ const Client = {
   plan() {
     const p = $('#plan'); const month = new Date(); month.setDate(1); month.setHours(0, 0, 0, 0);
     const used = this.cars.filter(c => c.submitted_at && new Date(c.submitted_at) >= month).length;
-    p.innerHTML = me.plan === 'monthly' ? T.planMonthly(used) : T.planPack();
+    p.innerHTML = me.plan === 'monthly' ? T.planMonthly(used, me.quota || 20) : T.planPack();
   },
   async render() {
     const el = $('#cars');
     if (!this.cars.length) { el.innerHTML = `<div class="empty card" style="grid-column:1/-1"><div class="ic">${ICON.cam}</div><h2>${T.emptyH}</h2><p>${T.emptyP}</p><button class="btn pri lg" data-new>${ICON.plus} ${T.newItem}</button></div>`; return; }
-    el.innerHTML = this.cars.map(c => {
+    const unpaid = this.cars.filter(c => c.status === 'awaiting_payment');
+    const banner = (CFG.stripe2 && unpaid.length >= 2) ? `<div class="card plan" style="grid-column:1/-1;background:#FFF7DA;border-color:#F1DE9B"><div style="flex:1;min-width:220px;font-size:14px">${T.pay2Text}</div><a class="btn pri" href="${this.payUrl(unpaid[0], CFG.stripe2)}">${T.pay2}</a></div>` : '';
+    el.innerHTML = banner + this.cars.map(c => {
       const st = STEP[c.status];
       return `<article class="card car" data-id="${c.id}"><div class="ph" data-cover><span class="badge st s-${c.status}">${STATUS[c.status]}</span></div><div class="bd">
       <h3>${esc(c.title)}</h3>
       <div class="steps ${c.status === 'ready' ? 'done' : ''}"><i class="${st >= 1 ? 'on' : ''}"></i><i class="${st >= 2 ? 'on' : ''}"></i><i class="${st >= 3 ? 'on' : ''}"></i></div>
       <div class="meta"><span>${T.sent(c.photos_in)}</span><span>${c.status === 'ready' ? T.delivered + fmt(c.ready_at) : c.status === 'awaiting_payment' ? T.afterPay : T.readyBy + fmt(due(c))}</span></div>
+      ${(c.options && (c.options.services || []).includes('staging virtual') && T.stagingNote) ? `<div class="small">${T.stagingNote}</div>` : ''}
       <div class="thumbs" data-out></div>
       ${c.status === 'awaiting_payment' ? (CFG.stripe ? `<a class="btn pri full" href="${this.payUrl(c)}">${T.pay}</a>` : `<div class="msg ok" style="margin:0">${T.noPayLink}</div>`) : ''}
       ${c.status === 'ready' ? `<button class="btn ok full" data-zip>${ICON.dl} ${T.download}</button>` : ''}
@@ -160,8 +166,8 @@ const Client = {
       const z = card.querySelector('[data-zip]'); if (z) z.onclick = () => zipDownload(outs, c.title, z);
     }
   },
-  payUrl(c) {
-    const s = CFG.stripe; if (!s) return '#';
+  payUrl(c, link) {
+    const s = link || CFG.stripe; if (!s) return '#';
     return s + (s.includes('?') ? '&' : '?') + 'prefilled_email=' + encodeURIComponent(session.user.email) + '&client_reference_id=' + c.id;
   },
 };
@@ -253,8 +259,10 @@ const Admin = {
   async render() {
     const el = $('#adList');
     if (this.tab === 'clients') {
-      el.innerHTML = `<table class="cl"><tr><th>Client</th><th>Contact</th><th>Cars</th><th>Plan</th></tr>${this.clist.map(c => `<tr><td><b>${esc(c.company || c.name || '—')}</b><div class="small">${esc(c.name || '')}</div></td><td>${esc(c.email)}<div class="small">${esc(c.whatsapp || '')}</div></td><td>${this.cars.filter(x => x.client_id === c.id).length}</td><td><select data-plan="${c.id}"><option value="pack" ${c.plan === 'pack' ? 'selected' : ''}>Gloss Pack</option><option value="monthly" ${c.plan === 'monthly' ? 'selected' : ''}>Dealer plan</option></select></td></tr>`).join('')}</table>`;
+      el.innerHTML = `<table class="cl"><tr><th>Client</th><th>Contact</th><th>Jobs</th><th>Plan</th><th>Style</th></tr>${this.clist.map(c => `<tr><td><b>${esc(c.company || c.name || '—')}</b><div class="small">${esc(c.name || '')}</div></td><td>${esc(c.email)}<div class="small">${esc(c.whatsapp || '')}</div></td><td>${this.cars.filter(x => x.client_id === c.id).length}</td><td><select data-plan="${c.id}"><option value="pack" ${c.plan === 'pack' ? 'selected' : ''}>Pay per job</option><option value="monthly" ${c.plan === 'monthly' ? 'selected' : ''}>Monthly plan</option></select> <input type="number" min="1" max="1000" value="${c.quota || 20}" data-quota="${c.id}" style="width:64px" title="Jobs per month"> /mo</td><td><textarea data-style="${c.id}" rows="2" maxlength="500" placeholder="Saved style: tone, sky, logo…" style="width:100%;min-width:180px">${esc(c.style || '')}</textarea></td></tr>`).join('')}</table>`;
       $$('[data-plan]').forEach(s => s.onchange = async () => { const { error } = await sb.from('glossd_clients').update({ plan: s.value }).eq('id', s.dataset.plan); toast(error ? 'Could not save' : 'Plan updated'); });
+      $$('[data-quota]').forEach(s => s.onchange = async () => { const { error } = await sb.from('glossd_clients').update({ quota: +s.value }).eq('id', s.dataset.quota); toast(error ? 'Could not save' : 'Monthly jobs updated'); });
+      $$('[data-style]').forEach(s => s.onchange = async () => { const { error } = await sb.from('glossd_clients').update({ style: s.value.trim() || null }).eq('id', s.dataset.style); toast(error ? 'Could not save' : 'Style saved'); });
       return;
     }
     const list = this.cars.filter(c => c.status === this.tab);
@@ -265,14 +273,18 @@ const Admin = {
       ${c.status === 'ready' ? `<span class="due" style="background:#E7F6EE;color:#0B6B3D">Delivered ${fmt(c.ready_at)}</span>` : c.status === 'awaiting_payment' ? '<span class="due" style="background:#FFF4DE;color:#8A5A00">Check Stripe for payment</span>' : `<span class="due ${left < 6 ? 'late' : ''}">${left > 0 ? 'Due in ' + Math.floor(left) + 'h' : 'Late by ' + Math.ceil(-left) + 'h'} · ${fmt(d)}</span>`}</div>
       <div class="small">${c.brand === 'aspeto' ? `Services: <b>${esc((c.options.services || []).join(', ') || 'enhance')}</b> · Type: <b>${esc(c.options.kind || '-')}</b>` : `Plate: <b>${{ keep: 'keep as is', blur: 'blur it', logo: 'dealer logo on plate' }[c.plate]}</b>`} · ${c.photos_in} photos in · ${c.photos_out} studio photos out</div>
       ${c.notes ? `<div class="note">${esc(c.notes)}</div>` : ''}
+      ${cl.style ? `<div class="note" style="background:#EEF6F2;border-color:#CFE3DA"><b>Client style:</b> ${esc(cl.style)}</div>` : ''}
+      ${c.brand === 'aspeto' && c.status !== 'ready' ? `<div class="qa"><div class="lbl">Quality check before delivery</div>${QA.map((q, i) => `<label><input type="checkbox" data-qa="${i}"> ${q}</label>`).join('')}</div>` : ''}
       <div class="lbl">Client photos</div><div class="grid" data-in></div>
       <div class="lbl">Studio photos</div><div class="grid" data-out><span class="small">None yet</span></div>
       <div class="acts">
         <button class="btn sec sm" data-dlin>${ICON.dl} Download originals</button>
-        <label class="btn pri sm">${ICON.plus} Upload studio photos<input type="file" accept="image/*" multiple hidden data-upload></label>
+        <label class="btn pri sm">${ICON.plus} Upload ${c.brand === 'aspeto' ? 'edited' : 'studio'} photos<input type="file" accept="image/*" multiple hidden data-upload></label>
+        ${c.brand === 'aspeto' ? `<label class="btn sec sm" title="Adds a small 'Decoração virtual' label to the photos you upload next"><input type="checkbox" data-vlabel style="accent-color:#02332C"> Label as virtual staging</label>` : ''}
+        ${c.status !== 'ready' ? `<a class="btn sec sm" target="_blank" rel="noopener" href="${reshootLink(c, cl)}">Ask for a new photo</a>` : ''}
         ${c.status === 'awaiting_payment' ? '<button class="btn sec sm" data-st="received">Mark paid</button>' : ''}
         ${c.status === 'received' ? '<button class="btn sec sm" data-st="in_studio">Mark in studio</button>' : ''}
-        ${c.status !== 'ready' ? '<button class="btn ok sm" data-st="ready">Mark ready</button>' : ''}
+        ${c.status !== 'ready' ? `<button class="btn ok sm" data-st="ready"${c.brand === 'aspeto' ? ' disabled data-needqa' : ''}>Mark ready</button>` : ''}
         ${cl.whatsapp ? `<a class="btn sec sm" target="_blank" rel="noopener" href="https://wa.me/${cl.whatsapp.replace(/\D/g, '')}?text=${encodeURIComponent(c.brand === 'aspeto' ? `Olá ${(cl.name || '').split(' ')[0]}, as fotos do imóvel "${c.title}" estão prontas. Pode descarregá-las aqui: ${CFG.aspetoApp}` : `Hi ${(cl.name || '').split(' ')[0]}, your studio photos of the ${c.title} are ready. Download them here: ${CFG.site}app/`)}">${ICON.wa} Tell client</a>` : ''}
         <a class="btn sec sm" href="mailto:${esc(cl.email)}?subject=${encodeURIComponent(c.brand === 'aspeto' ? 'As fotos do seu imóvel estão prontas · Aspeto Growth' : 'Your studio photos are ready · Glossd')}&body=${encodeURIComponent(c.brand === 'aspeto' ? `Olá ${(cl.name || '').split(' ')[0]},\n\nAs fotos do imóvel "${c.title}" estão prontas. Pode descarregá-las aqui: ${CFG.aspetoApp}\n\nAspeto Growth` : `Hi ${(cl.name || '').split(' ')[0]},\n\nThe studio photos of your ${c.title} are ready. Download them here: ${CFG.site}app/\n\nGlossd`)}">Email client</a>
       </div></article>`; }).join('');
@@ -296,16 +308,43 @@ const Admin = {
       const { error } = await sb.from('glossd_cars').update({ status: t.dataset.st }).eq('id', x.c.id); toast(error ? 'Could not update' : 'Updated'); this.load();
     });
     el.addEventListener('change', async e => {
+      const q = e.target.closest('[data-qa]');
+      if (q) { const card = q.closest('.ad-car'); const all = $$('[data-qa]', card).every(i => i.checked); const b = card.querySelector('[data-needqa]'); if (b) b.disabled = !all; return; }
       const inp = e.target.closest('[data-upload]'); if (!inp) return; const x = ctx(inp); if (!x) return;
+      const lab = x.card.querySelector('[data-vlabel]'); const addLabel = lab && lab.checked;
       const fs = [...inp.files]; if (!fs.length) return; let n = (await listFiles(x.base + '/out')).length, ok = 0;
       toast(`Uploading ${fs.length} photo${fs.length > 1 ? 's' : ''}…`);
-      for (const fl of fs) { n++; const ext = ((fl.name.split('.').pop() || 'jpg').toLowerCase()).replace(/[^a-z0-9]/g, '') || 'jpg';
-        const { error } = await sb.storage.from(B).upload(`${x.base}/out/studio-${String(n).padStart(2, '0')}.${ext}`, fl, { contentType: fl.type || 'image/jpeg', upsert: true }); if (!error) ok++; }
+      for (const raw of fs) { n++; const fl = addLabel ? await virtualLabel(raw) : raw;
+        const ext = addLabel ? 'jpg' : (((raw.name.split('.').pop() || 'jpg').toLowerCase()).replace(/[^a-z0-9]/g, '') || 'jpg');
+        const { error } = await sb.storage.from(B).upload(`${x.base}/out/${x.c.brand === 'aspeto' ? 'foto' : 'studio'}-${String(n).padStart(2, '0')}${addLabel ? '-staging' : ''}.${ext}`, fl, { contentType: addLabel ? 'image/jpeg' : (raw.type || 'image/jpeg'), upsert: true }); if (!error) ok++; }
       await sb.from('glossd_cars').update({ photos_out: n, status: x.c.status === 'received' ? 'in_studio' : x.c.status }).eq('id', x.c.id);
       toast(ok === fs.length ? 'Studio photos uploaded' : `${fs.length - ok} upload(s) failed`); this.load();
     });
   },
 };
+
+const QA = ['Walls, floor, windows and view match the original', 'No defect hidden (damp, cracks, wear)', 'Virtual staging carries the label', 'Straight lines, natural colours, no artefacts'];
+function reshootLink(c, cl) {
+  const first = (cl.name || '').split(' ')[0];
+  const txt = c.brand === 'aspeto'
+    ? `Olá ${first}, recebemos as fotos do imóvel "${c.title}". Para ficarem perfeitas, pode tirar de novo a foto de [divisão]? De dia, luzes acesas, telemóvel na horizontal e à altura do peito. Obrigado!`
+    : `Hi ${first}, we got the photos of your ${c.title}. To get a perfect result, could you retake the [angle] photo? Daylight, whole car in frame, phone at headlight height. Thanks!`;
+  return cl.whatsapp ? `https://wa.me/${cl.whatsapp.replace(/\D/g, '')}?text=${encodeURIComponent(txt)}` : `mailto:${cl.email}?subject=${encodeURIComponent(c.brand === 'aspeto' ? 'Uma foto nova, por favor' : 'One more photo, please')}&body=${encodeURIComponent(txt)}`;
+}
+function virtualLabel(file) {
+  return new Promise(res => {
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const g = c.getContext('2d'); g.drawImage(img, 0, 0);
+      const fs = Math.max(14, Math.round(img.width / 55)), pad = Math.round(fs * .6), txt = 'Decoração virtual';
+      g.font = `600 ${fs}px Inter, Arial, sans-serif`; const w = g.measureText(txt).width + pad * 2, h = fs + pad * 1.4, x = pad * 1.5, y = img.height - h - pad * 1.5;
+      g.fillStyle = 'rgba(2,51,44,.82)'; g.beginPath(); g.roundRect ? g.roundRect(x, y, w, h, h / 2) : g.rect(x, y, w, h); g.fill();
+      g.fillStyle = '#FFEFB3'; g.textBaseline = 'middle'; g.fillText(txt, x + pad, y + h / 2 + 1);
+      c.toBlob(b => res(b || file), 'image/jpeg', .92);
+    };
+    img.onerror = () => res(file); img.src = URL.createObjectURL(file);
+  });
+}
 
 /* push notifications for the admin */
 const Push = {
