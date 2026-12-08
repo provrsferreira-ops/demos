@@ -203,3 +203,10 @@ table.cl td,table.cl th{padding:12px;border-bottom:1px solid var(--line);text-al
 .teamhint{margin-top:10px}
 @media(max-width:860px){.dropzone{display:none}.dropzone.big{display:flex}.invite input{width:100%}}
 .lv-badge svg{width:14px;height:14px;flex:none}
+
+.sheet.compact .tips,.sheet.compact .addrow,.sheet.compact .camhint{display:none}
+.sheet.compact .slots{grid-template-columns:repeat(5,1fr)}
+.slot.addmore{border-style:dashed;background:#F7F6F2}.slot.addmore svg{width:26px;height:26px}
+details.more{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:6px 0 14px;background:#fff}
+details.more summary{cursor:pointer;font-weight:600;font-size:14px}
+details.more[open] summary{margin-bottom:12px}

@@ -354,6 +354,17 @@ const Sheet = {
   },
   close() { $('#sheet').classList.remove('open'); document.body.style.overflow = ''; },
   draw() {
+    const compact = CFG.compactSheet && !matchMedia('(pointer: coarse)').matches;
+    $('#sheet').classList.toggle('compact', !!compact);
+    if (compact) {
+      const slots = $('#slots');
+      slots.innerHTML = this.files.map((f, i) => `<div class="slot has"><img src="${f.url}" alt=""><button type="button" class="rm" data-rm="${i}">×</button></div>`).join('') +
+        `<label class="slot addmore">${ICON.plus}<b>${this.files.length ? T.addMore : T.addPhotos}</b><input type="file" accept="image/*" multiple></label>`;
+      $('.addmore input', slots).onchange = e => { this.add([...e.target.files]); };
+      $$('[data-rm]', slots).forEach(b => b.onclick = e => { e.preventDefault(); this.files.splice(+b.dataset.rm, 1); this.draw(); });
+      $('#ncCount').textContent = T.count(this.files.length, MAXP); $('#ncSend').disabled = !this.files.length;
+      return;
+    }
     const slots = $('#slots'); const named = SHOTS.map((s, i) => this.files.find(f => f.slot === i));
     const extras = this.files.filter(f => f.slot == null);
     slots.innerHTML = SHOTS.map((s, i) => { const f = named[i];
@@ -420,7 +431,7 @@ const Admin = {
     const [{ data: cars }, { data: cls }] = await Promise.all([
       sb.from('glossd_cars').select('*').neq('status', 'uploading').order('submitted_at', { ascending: true, nullsFirst: false }),
       sb.from('glossd_clients').select('*').order('created_at', { ascending: false })]);
-    this.cars = cars || []; this.clients = Object.fromEntries((cls || []).map(c => [c.id, c])); this.clist = cls || [];
+    this.cars = (cars || []).filter(c => !CFG.adminBrand || c.brand === CFG.adminBrand); this.clients = Object.fromEntries((cls || []).map(c => [c.id, c])); this.clist = cls || [];
     const [{ data: ag }, { data: mem }] = await Promise.all([sb.from('aspeto_agencies').select('*').order('created_at', { ascending: false }), sb.from('aspeto_agency_members').select('*')]);
     this.agencies = ag || []; this.agMembers = mem || []; this.agName = Object.fromEntries(this.agencies.map(a => [a.id, a.name]));
     this.tabs(); this.bind(); this.render();
