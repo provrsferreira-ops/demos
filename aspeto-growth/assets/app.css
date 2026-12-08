@@ -150,3 +150,20 @@ table.cl td,table.cl th{padding:12px;border-bottom:1px solid var(--line);text-al
 }
 .qa{display:grid;gap:6px;background:#F7F6F2;border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:13px}
 .qa label{display:flex;gap:8px;align-items:center;cursor:pointer}.qa input{accent-color:var(--ok)}
+.lv{flex:1;display:grid;gap:12px;min-width:0}
+.lv-top{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;flex-wrap:wrap}
+.lv-badge{display:inline-flex;gap:6px;align-items:center;font-weight:800;font-size:13px;padding:7px 12px;border-radius:99px;background:#EFE7DA;color:#7A4E1D}
+.lv-badge.lv-1{background:#ECEFF3;color:#4A5568}.lv-badge.lv-2{background:#FFEFB3;color:#6B5320}.lv-badge.lv-3{background:linear-gradient(135deg,#02332C,#0F5A4D);color:#FFEFB3}
+.lv-price{font-size:15px;margin-top:8px}
+.lv-saved{text-align:right}.lv-saved b{display:block;font:800 26px Montserrat,Inter,sans-serif;color:var(--ok)}.lv-saved span{font-size:12px;color:var(--mut)}
+.lv-bar{height:10px;border-radius:9px;background:#ECEAE4;overflow:hidden}.lv-bar i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,var(--blue),var(--ok));transition:width .8s}
+.lv-steps{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.lv-step{display:grid;justify-items:center;gap:2px;padding:10px 6px;border:1px solid var(--line);border-radius:12px;opacity:.55;font-size:12px;text-align:center}
+.lv-step.on{opacity:1;border-color:var(--blue);background:#F4F8F6}.lv-step i{font-style:normal;font-size:18px}.lv-step em{font-style:normal;color:var(--mut)}
+.lv-nudge{display:flex;justify-content:space-between;gap:14px;align-items:center;flex-wrap:wrap;background:#FFF7DA;border:1px solid #F1DE9B;border-radius:12px;padding:12px 14px;font-size:14px}
+.confetti{position:fixed;inset:0;z-index:95;pointer-events:auto;display:grid;place-items:center;background:rgba(11,16,32,.35)}
+.confetti i{position:absolute;top:-20px;width:10px;height:16px;border-radius:3px;animation:cf 2.6s cubic-bezier(.2,.6,.4,1) forwards}
+@keyframes cf{to{transform:translateY(110vh) rotate(540deg)}}
+.cf-card{background:#fff;border-radius:22px;padding:28px 34px;display:grid;gap:6px;justify-items:center;font-size:40px;box-shadow:0 30px 60px -20px rgba(0,0,0,.4);animation:pop .5s cubic-bezier(.2,1.6,.4,1)}
+.cf-card b{font:800 22px Montserrat,Inter,sans-serif}.cf-card span{font-size:15px;color:var(--mut)}
+.cf-card span b{font:inherit;font-weight:700;color:var(--txt)}

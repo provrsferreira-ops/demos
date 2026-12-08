@@ -150,3 +150,13 @@ footer{background:#01241F;color:#9DB5AE;padding:56px 0 30px;font-size:14px}
 .agform .chk{display:flex;gap:10px;align-items:flex-start;font-weight:500;color:var(--mut)}.agform .chk input{width:auto;margin-top:3px;accent-color:var(--g)}
 .agform .msg{padding:12px 14px;border-radius:12px;font-size:14px;background:var(--g3);color:var(--g)}.agform .msg.err{background:#FDECEA;color:#A5221A}
 @media(max-width:960px){.agform .row2{grid-template-columns:1fr}}
+/* loyalty levels */
+.levels{margin:40px auto 0;max-width:1000px;background:#fff;border:1px solid var(--line);border-radius:24px;padding:30px;box-shadow:var(--sh)}
+.lv-head{display:flex;justify-content:space-between;gap:20px;align-items:baseline;flex-wrap:wrap}.lv-head p{color:var(--mut);font-size:15px}
+.lv-row{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:20px;position:relative}
+.lvl{display:grid;justify-items:center;gap:2px;padding:18px 10px;border-radius:16px;background:var(--bg);border:1px solid var(--line);text-align:center}
+.lvl i{font-style:normal;font-size:28px}.lvl b{font-family:Montserrat,sans-serif;font-size:17px}.lvl span{font-size:13px;color:var(--mut)}
+.lvl strong{font:800 30px Montserrat,sans-serif;color:var(--g);margin-top:6px}.lvl small{font-size:12px;color:var(--mut)}
+.lvl:last-child{background:var(--g);border-color:var(--g)}.lvl:last-child b,.lvl:last-child strong{color:var(--cream)}.lvl:last-child span,.lvl:last-child small{color:#BFD3CC}
+.lv-note{margin-top:18px;font-size:15px;color:var(--mut);text-align:center}
+@media(max-width:960px){.lv-row{grid-template-columns:1fr 1fr}}

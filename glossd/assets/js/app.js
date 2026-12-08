@@ -136,13 +136,14 @@ const Client = {
   plan() {
     const p = $('#plan'); const month = new Date(); month.setDate(1); month.setHours(0, 0, 0, 0);
     const used = this.cars.filter(c => c.submitted_at && new Date(c.submitted_at) >= month).length;
+    if (me.plan !== 'monthly' && CFG.levels) { p.innerHTML = Levels.card(this.cars); Levels.celebrate(this.cars); return; }
     p.innerHTML = me.plan === 'monthly' ? T.planMonthly(used, me.quota || 20) : T.planPack();
   },
   async render() {
     const el = $('#cars');
     if (!this.cars.length) { el.innerHTML = `<div class="empty card" style="grid-column:1/-1"><div class="ic">${ICON.cam}</div><h2>${T.emptyH}</h2><p>${T.emptyP}</p><button class="btn pri lg" data-new>${ICON.plus} ${T.newItem}</button></div>`; return; }
     const unpaid = this.cars.filter(c => c.status === 'awaiting_payment');
-    const banner = (CFG.stripe2 && unpaid.length >= 2) ? `<div class="card plan" style="grid-column:1/-1;background:#FFF7DA;border-color:#F1DE9B"><div style="flex:1;min-width:220px;font-size:14px">${T.pay2Text}</div><a class="btn pri" href="${this.payUrl(unpaid[0], CFG.stripe2)}">${T.pay2}</a></div>` : '';
+    const banner = (CFG.stripe2 && unpaid.length >= 2 && (!CFG.levels || Levels.current(this.cars).price * 2 > 89)) ? `<div class="card plan" style="grid-column:1/-1;background:#FFF7DA;border-color:#F1DE9B"><div style="flex:1;min-width:220px;font-size:14px">${T.pay2Text}</div><a class="btn pri" href="${this.payUrl(unpaid[0], CFG.stripe2)}">${T.pay2}</a></div>` : '';
     el.innerHTML = banner + this.cars.map(c => {
       const st = STEP[c.status];
       return `<article class="card car" data-id="${c.id}"><div class="ph" data-cover><span class="badge st s-${c.status}">${STATUS[c.status]}</span></div><div class="bd">
@@ -151,7 +152,7 @@ const Client = {
       <div class="meta"><span>${T.sent(c.photos_in)}</span><span>${c.status === 'ready' ? T.delivered + fmt(c.ready_at) : c.status === 'awaiting_payment' ? T.afterPay : T.readyBy + fmt(due(c))}</span></div>
       ${(c.options && (c.options.services || []).includes('staging virtual') && T.stagingNote) ? `<div class="small">${T.stagingNote}</div>` : ''}
       <div class="thumbs" data-out></div>
-      ${c.status === 'awaiting_payment' ? (CFG.stripe ? `<a class="btn pri full" href="${this.payUrl(c)}">${T.pay}</a>` : `<div class="msg ok" style="margin:0">${T.noPayLink}</div>`) : ''}
+      ${c.status === 'awaiting_payment' ? (CFG.levels && me.plan !== 'monthly' ? Levels.payButton(c, this.cars) : CFG.stripe ? `<a class="btn pri full" href="${this.payUrl(c)}">${T.pay}</a>` : `<div class="msg ok" style="margin:0">${T.noPayLink}</div>`) : ''}
       ${c.status === 'ready' ? `<button class="btn ok full" data-zip>${ICON.dl} ${T.download}</button>` : ''}
       </div></article>`;
     }).join('');
@@ -169,6 +170,56 @@ const Client = {
   payUrl(c, link) {
     const s = link || CFG.stripe; if (!s) return '#';
     return s + (s.includes('?') ? '&' : '?') + 'prefilled_email=' + encodeURIComponent(session.user.email) + '&client_reference_id=' + c.id;
+  },
+};
+
+/* loyalty levels: the more jobs a client pays for in the window, the less each one costs */
+const Levels = {
+  paid(cars) {
+    const since = Date.now() - (CFG.windowDays || 90) * 864e5;
+    return cars.filter(c => ['received', 'in_studio', 'ready'].includes(c.status) && new Date(c.submitted_at || c.created_at) >= since)
+      .sort((a, b) => new Date(a.submitted_at || a.created_at) - new Date(b.submitted_at || b.created_at));
+  },
+  at(n) { let l = CFG.levels[0]; for (const x of CFG.levels) if (n >= x.min) l = x; return l; },
+  current(cars) { return this.at(this.paid(cars).length); },
+  next(cars) { const n = this.paid(cars).length; return CFG.levels.find(x => x.min > n) || null; },
+  saved(cars) { return this.paid(cars).reduce((s, c, i) => s + (CFG.levels[0].price - this.at(i).price), 0); },
+  monthSpend(cars) {
+    const m = new Date(); m.setDate(1); m.setHours(0, 0, 0, 0);
+    const all = this.paid(cars); let spend = 0, count = 0;
+    all.forEach((c, i) => { if (new Date(c.submitted_at || c.created_at) >= m) { spend += this.at(i).price; count++; } });
+    return { spend, count };
+  },
+  card(cars) {
+    const n = this.paid(cars).length, lv = this.at(n), nx = this.next(cars), saved = this.saved(cars), ms = this.monthSpend(cars);
+    const idx = CFG.levels.indexOf(lv);
+    const pct = nx ? Math.round((n - lv.min) / (nx.min - lv.min) * 100) : 100;
+    const steps = CFG.levels.map((x, i) => `<span class="lv-step ${i <= idx ? 'on' : ''}" title="${x.name}: €${x.price}"><i>${x.icon || '★'}</i><b>${x.name}</b><em>€${x.price}</em></span>`).join('');
+    let nudge = '';
+    if (CFG.monthly && ms.spend >= CFG.monthly.trigger) {
+      const plan = ms.count > CFG.monthly.quota && CFG.agency ? CFG.agency : CFG.monthly;
+      if (ms.spend > plan.price) nudge = `<div class="lv-nudge"><div>${T.nudge(ms.spend, ms.count, plan)}</div><a class="btn pri sm" href="${plan.href}">${T.nudgeBtn(plan)}</a></div>`;
+    }
+    return `<div class="lv"><div class="lv-top"><div><span class="lv-badge lv-${idx}">${lv.icon || '★'} ${T.level} ${lv.name}</span>
+      <p class="lv-price">${T.yourPrice(lv.price)}</p></div><div class="lv-saved"><b>€${saved}</b><span>${T.savedLabel}</span></div></div>
+      <div class="lv-bar"><i style="width:${pct}%"></i></div>
+      <p class="small">${nx ? T.toNext(nx.min - n, nx) : T.maxLevel}</p>
+      <div class="lv-steps">${steps}</div>${nudge}</div>`;
+  },
+  celebrate(cars) {
+    const idx = CFG.levels.indexOf(this.current(cars)); let seen = 0;
+    try { seen = +localStorage.getItem('lv_' + (session && session.user.id)) || 0; } catch (e) {}
+    if (idx > seen) {
+      const lv = CFG.levels[idx]; const d = document.createElement('div'); d.className = 'confetti';
+      d.innerHTML = Array.from({ length: 36 }, (_, i) => `<i style="left:${(i * 2.8) % 100}%;animation-delay:${(i % 9) * .07}s;background:${['#FFEFB3', '#0F9D58', '#02332C', '#E0565B'][i % 4]}"></i>`).join('') + `<div class="cf-card">${lv.icon || '★'}<b>${T.unlocked(lv)}</b><span>${T.yourPrice(lv.price)}</span></div>`;
+      d.onclick = () => d.remove(); document.body.append(d); setTimeout(() => d.remove(), 4200);
+    }
+    try { localStorage.setItem('lv_' + (session && session.user.id), idx); } catch (e) {}
+  },
+  askLink(c, lv) { return `https://wa.me/${CFG.wa}?text=${encodeURIComponent(T.askLinkMsg(c, lv))}`; },
+  payButton(c, cars) {
+    const lv = this.current(cars);
+    return lv.link ? `<a class="btn pri full" href="${Client.payUrl(c, lv.link)}">${T.payLevel(lv.price)}</a>` : `<a class="btn pri full" target="_blank" rel="noopener" href="${this.askLink(c, lv)}">${T.askLink(lv.price)}</a>`;
   },
 };
 
@@ -225,7 +276,8 @@ const Sheet = {
     const pay = upd && upd.status === 'awaiting_payment';
     $('#ncDoneT').textContent = T.doneT(pay);
     $('#ncDoneP').textContent = T.doneP(pay, ok, fmt(due(upd || car)));
-    $('#ncPay').classList.toggle('hide', !pay || !CFG.stripe); if (pay && CFG.stripe) $('#ncPay').href = Client.payUrl(upd);
+    $('#ncPay').classList.toggle('hide', !pay || !CFG.stripe);
+    if (pay && CFG.stripe) { if (CFG.levels) { const lv = Levels.current(Client.cars); $('#ncPay').textContent = T.payLevel(lv.price); $('#ncPay').href = lv.link ? Client.payUrl(upd, lv.link) : Levels.askLink(upd, lv); } else $('#ncPay').href = Client.payUrl(upd); }
     Client.load();
   },
 };
