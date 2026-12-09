@@ -160,7 +160,9 @@ table.cl td,table.cl th{padding:12px;border-bottom:1px solid var(--line);text-al
 .lv-steps{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .lv-step{display:grid;justify-items:center;gap:2px;padding:10px 6px;border:1px solid var(--line);border-radius:12px;opacity:.55;font-size:12px;text-align:center}
 .lv-step.on{opacity:1;border-color:var(--blue);background:#F4F8F6}.lv-step i{font-style:normal;font-size:18px}.lv-step em{font-style:normal;color:var(--mut)}
-.lv-nudge{display:flex;justify-content:space-between;gap:14px;align-items:center;flex-wrap:wrap;background:#FFF7DA;border:1px solid #F1DE9B;border-radius:12px;padding:12px 14px;font-size:14px}
+.lv-nudge{display:flex;justify-content:space-between;gap:14px;align-items:center;flex-wrap:wrap;background:#F2F7F4;border:1px solid #D5E6DC;border-radius:12px;padding:12px 14px;font-size:14px}
+.lv-nudge.hot{background:#FFF7DA;border-color:#F1DE9B}
+.lv-nudge>div{flex:1;min-width:220px}
 .confetti{position:fixed;inset:0;z-index:95;pointer-events:auto;display:grid;place-items:center;background:rgba(11,16,32,.35)}
 .confetti i{position:absolute;top:-20px;width:10px;height:16px;border-radius:3px;animation:cf 2.6s cubic-bezier(.2,.6,.4,1) forwards}
 @keyframes cf{to{transform:translateY(110vh) rotate(540deg)}}

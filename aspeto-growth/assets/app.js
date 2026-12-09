@@ -245,8 +245,9 @@ const Levels = {
     if (CFG.monthly && ms.spend >= CFG.monthly.trigger) {
       const big = ms.count > CFG.monthly.quota && CFG.agency;
       const plan = big ? CFG.agency : CFG.monthly;
-      if (ms.spend > plan.price) nudge = `<div class="lv-nudge"><div>${T.nudge(ms.spend, ms.count, plan)}</div>${big ? `<a class="btn pri sm" href="${plan.href}">${T.nudgeBtn(plan)}</a>` : `<button class="btn pri sm" data-consultor>${T.nudgeBtn(plan)}</button>`}</div>`;
+      if (ms.spend > plan.price) nudge = `<div class="lv-nudge hot"><div>${T.nudge(ms.spend, ms.count, plan)}</div>${big ? `<a class="btn pri sm" href="${plan.href}">${T.nudgeBtn(plan)}</a>` : `<button class="btn pri sm" data-consultor>${T.nudgeBtn(plan)}</button>`}</div>`;
     }
+    if (!nudge && CFG.monthly && T.offerConsultor) nudge = `<div class="lv-nudge"><div>${T.offerConsultor(CFG.monthly)}</div><button class="btn pri sm" data-consultor>${T.nudgeBtn(CFG.monthly)}</button></div>`;
     return `<div class="lv"><div class="lv-line"><span class="lv-badge lv-${idx}">${lv.icon || '★'} ${lv.name} · €${lv.price}</span>
       <div class="lv-mid"><div class="lv-bar"><i style="width:${pct}%"></i></div><span class="small">${nx ? T.toNext(nx.min - n, nx) : T.maxLevel}</span></div>
       <div class="lv-saved"><b>€${saved}</b><span>${T.savedLabel}</span></div></div>${nudge}</div>`;
