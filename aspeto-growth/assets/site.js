@@ -44,3 +44,17 @@
     b.disabled = false;
   });
 })();
+
+/* agencies page: monthly / yearly switch on the plan cards */
+(function () {
+  var sw = document.querySelectorAll('[data-cy]'); if (!sw.length) return;
+  sw.forEach(function (b) {
+    b.addEventListener('click', function () {
+      var y = b.dataset.cy === 'ano';
+      sw.forEach(function (x) { x.classList.toggle('on', x === b); });
+      document.querySelectorAll('.amt[data-m]').forEach(function (a) { a.innerHTML = y ? a.dataset.y : a.dataset.m; });
+      document.querySelectorAll('.ynote').forEach(function (n) { n.hidden = !y; });
+      document.querySelectorAll('[data-planlink]').forEach(function (l) { l.href = l.dataset.href + '&ciclo=' + b.dataset.cy; });
+    });
+  });
+})();

@@ -232,3 +232,20 @@ details.more[open] summary{margin-bottom:12px}
 .linkbtn{background:none;border:0;padding:4px 0;font:inherit;font-size:13px;color:#6b6b6b;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .linkbtn:hover{color:#1a1a1a}
 .linkbtn:disabled{opacity:.5;cursor:default}
+/* plan picker */
+.plans{margin-top:14px;padding:14px;border-radius:14px;background:#FAF8F2;border:1px solid #ECE7D8}
+.plans-top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.cyc{display:inline-flex;background:#fff;border:1px solid #DDD7C6;border-radius:999px;padding:3px}
+.cyc button{border:0;background:none;padding:6px 12px;border-radius:999px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;color:#555}
+.cyc button.on{background:#02332C;color:#fff}
+.cyc button span{font-size:11px;font-weight:700;color:#12A150;margin-left:4px}
+.cyc button.on span{color:#FFEFB3}
+.plans-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.pc{position:relative;background:#fff;border:1px solid #E6E1D3;border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:6px}
+.pc.best{border-color:#02332C;box-shadow:0 0 0 1px #02332C}
+.pc .tag{position:absolute;top:-10px;right:12px;background:#02332C;color:#FFEFB3;font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px}
+.pc .pr{font-size:26px;font-weight:800;letter-spacing:-.02em}
+.pc .pr small{font-size:13px;font-weight:600;color:#666;margin-left:4px}
+.pc .btn{margin-top:6px}
+.packline{font-size:13px;margin-left:8px}
+.pk-on{color:#02332C;font-weight:600}

@@ -160,3 +160,9 @@ footer{background:#01241F;color:#9DB5AE;padding:56px 0 30px;font-size:14px}
 .lvl:last-child{background:var(--g);border-color:var(--g)}.lvl:last-child b,.lvl:last-child strong{color:var(--cream)}.lvl:last-child span,.lvl:last-child small{color:#BFD3CC}
 .lv-note{margin-top:18px;font-size:15px;color:var(--mut);text-align:center}
 @media(max-width:960px){.lv-row{grid-template-columns:1fr 1fr}}
+.cycsw{display:flex;width:max-content;margin:0 auto 22px;background:#fff;border:1px solid #DDD7C6;border-radius:999px;padding:4px}
+.cycsw button{border:0;background:none;padding:9px 18px;border-radius:999px;font:inherit;font-size:14px;font-weight:600;cursor:pointer;color:#555}
+.cycsw button.on{background:#02332C;color:#fff}
+.cycsw button span{font-size:12px;font-weight:700;color:#12A150;margin-left:6px}
+.cycsw button.on span{color:#FFEFB3}
+.ynote{margin:-6px 0 10px;color:#12A150;font-weight:600}
