@@ -1,7 +1,7 @@
 <!DOCTYPE html><html lang="pt"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Área de cliente · Aspeto Growth</title><meta name="robots" content="noindex"><meta name="theme-color" content="#02332C">
 <link rel="icon" href="/demos/aspeto-growth/img/favicon.png"><link rel="apple-touch-icon" href="/demos/aspeto-growth/img/icon-180.png"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800&family=Sora:wght@400;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/demos/aspeto-growth/assets/app.css?v=1796775882"><link rel="stylesheet" href="/demos/aspeto-growth/assets/app-theme.css?v=1796775882"></head>
+<link rel="stylesheet" href="/demos/aspeto-growth/assets/app.css?v=1796776169"><link rel="stylesheet" href="/demos/aspeto-growth/assets/app-theme.css?v=1796776169"></head>
 <body data-mode="client"><header class="top"><div class="in"><a href="/demos/aspeto-growth/"><span class="logo">aspeto<i>.</i><em>growth</em></span></a><div class="who hide" id="who"><span class="e">Sessão: <b id="whoEmail"></b></span><button class="btn ghost sm" id="logout">Sair</button></div></div></header>
 <section id="auth" class="auth hide"><div class="art"><img src="/demos/aspeto-growth/img/sala_a.jpg" alt=""><div class="t"><span class="lbl">Área de cliente</span><h1>Os seus imóveis, prontos a publicar.</h1><p>Tire as fotos com o telemóvel ou carregue-as do computador. Recebe-as editadas em 48 horas, tudo no mesmo sítio.</p>
 <div class="pts"><div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Câmara guiada, divisão a divisão</div><div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Fotos editadas em 48 horas</div><div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>O imóvel nunca é alterado</div></div></div></div>
@@ -29,7 +29,7 @@
 <div id="ncDone" class="done hide"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg></div><h2 id="ncDoneT" style="font-size:24px">Recebido.</h2><p class="small" id="ncDoneP" style="max-width:420px;margin:8px auto 20px;font-size:14px"></p><a class="btn pri lg hide" id="ncPay" href="#">Pagar €49</a> <button class="btn sec lg" id="ncClose" type="button">Feito</button></div></div></div>
 <script>window.GLOSSD_APP={url:'https://czpmrmyubbqofzcbmgdb.supabase.co',key:'sb_publishable_AdfnVFYozK79nudKomuxww_-924Ep-5',site:'https://provrsferreira-ops.github.io/demos/aspeto-growth/',brand:'aspeto',stripe:'https://buy.stripe.com/bJebJ1arwh196HBbO8fw40b',team:true,dropzone:true,checkout:true,compactSheet:true,payToDownload:true,agencyPage:'../agencias/',wa:'351917261141',windowDays:90,
 levels:[{name:'Bronze',icon:'🥉',min:0,price:49,link:'https://buy.stripe.com/bJebJ1arwh196HBbO8fw40b'},{name:'Prata',icon:'🥈',min:3,price:44,link:''},{name:'Ouro',icon:'🥇',min:6,price:39,link:''},{name:'Diamante',icon:'💎',min:10,price:34,link:''}],
-slots:true,monthly:{name:'Plano Consultor',price:99,quota:5,extra:19,trigger:140,href:'https://wa.me/351917261141?text='+encodeURIComponent('Olá Aspeto Growth, quero mudar para o Plano Consultor (€99/mês, até 5 imóveis).')},
+slots:true,referral:false,monthly:{name:'Plano Consultor',price:99,quota:5,extra:19,trigger:140,href:'https://wa.me/351917261141?text='+encodeURIComponent('Olá Aspeto Growth, quero mudar para o Plano Consultor (€99/mês, até 5 imóveis).')},
 agency:{name:'Plano Agência',price:490,quota:15,href:'../agencias/'},stripe2:'https://buy.stripe.com/aFa7sL8joh194ztg4ofw40c',
 t:{
   status: { uploading: 'A enviar', awaiting_payment: 'A aguardar pagamento', received: 'Recebido', in_studio: 'Em edição', ready: 'Pronto' },
@@ -80,6 +80,11 @@ t:{
   unlocked: lv => `Desbloqueou o nível ${lv.name}!`,
   nudge: (s, n, plan) => `Este mês pagou <b>€${s}</b> por ${n} imóve${n === 1 ? 'l' : 'is'}. Com o ${plan.name} pagaria <b>€${plan.price}</b> e tratávamos de tudo.`,
   nudgeBtn: plan => `Mudar para o ${plan.name}`,
+  cancelJob: 'Enviei por engano · cancelar', cancelQ: t => `Cancelar "${t}"? Faça isto só se enviou por engano. Não paga nada e, se tiver plano, o imóvel volta a ficar disponível.`,
+  cancelled: 'Cancelado. Não é cobrado nada.', cancelLate: 'Já começámos a editar este imóvel, por isso já não dá para cancelar. Fale connosco se alguma coisa estiver errada.',
+  cancelPaid: 'Este imóvel já está pago. Fale connosco e resolvemos.',
+  archive: 'Arquivar', unarchive: 'Voltar a mostrar na lista', archived: 'Arquivado. Continua em "Ver arquivados".', unarchived: 'De volta à lista.',
+  showArch: n => `Ver arquivados (${n})`, hideArch: 'Esconder arquivados',
   offerConsultor: plan => `<b>Envia imóveis todos os meses? ${plan.name}: €${plan.price}/mês com ${plan.quota} imóveis incluídos</b> (€${(plan.price / plan.quota).toFixed(2).replace('.', ',')} cada, em vez de €49). Os que não usar passam para o mês seguinte e pode abrir mais quando precisar.`,
   payLevel: p => `Pagar €${p} e começar`, askLink: p => `Pedir link de pagamento (€${p})`,
   askLinkMsg: (c, lv) => `Olá Aspeto Growth, enviei o imóvel "${c.title}" e estou no nível ${lv.name}. Pode enviar-me o link de pagamento de €${lv.price}?`,
@@ -91,4 +96,4 @@ t:{
 options:f=>({kind:(f.querySelector('[name=kind]:checked')||{}).value||'',services:['melhorar','arrumar','crepúsculo',...[...f.querySelectorAll('[name=svc]:checked')].map(x=>x.value)]})};</script>
 <script>(function(){var f=document.getElementById('authForm');if(!f)return;var d=f.querySelector('[data-dir]');f.querySelectorAll('[name=who]').forEach(function(r){r.addEventListener('change',function(){d.classList.toggle('hide',f.who.value!=='director')})});if(/[?&]convite=/.test(location.search)){document.getElementById('inviteNote').classList.remove('hide');f.querySelector('[value=director]').closest('label').classList.add('hide')}})();</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
-<script src="/demos/aspeto-growth/assets/app.js?v=1796775882"></script></body></html>
+<script src="/demos/aspeto-growth/assets/app.js?v=1796776169"></script></body></html>

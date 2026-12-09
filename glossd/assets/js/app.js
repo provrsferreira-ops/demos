@@ -16,6 +16,10 @@ const ICON = {
 };
 const BRAND = CFG.brand || 'glossd';
 const T = Object.assign({
+  cancelJob: 'Cancel this upload', cancelQ: t => `Cancel "${t}"? Do this only if you sent it by mistake. Nothing is charged.`, cancelled: 'Cancelled. Nothing was charged.',
+  cancelLate: 'We have already started editing this one, so it can no longer be cancelled. Message us if something is wrong.', cancelPaid: 'This one is already paid. Message us and we will sort it out.',
+  archive: 'Archive', unarchive: 'Show in the list again', archived: 'Archived. It is still in "Show archived".', unarchived: 'Back in the list.',
+  showArch: n => `Show archived (${n})`, hideArch: 'Hide archived',
   slBase: n => `${n} in the plan`, slRoll: (n, m) => `+${n} carried over from ${m}`, slExtra: n => `+${n} extra`,
   slUsed: (u, t) => `<b>${u} of ${t}</b> used this month`, slNote: (q, m) => `Unused ones carry over to ${m} (up to ${q}).`,
   slMoreH: 'Need more this month?', slMoreP: p => `€${p} each · open instantly after payment`, slFullH: m => `${m} is full`,
@@ -155,7 +159,7 @@ const Client = {
   cars: [],
   async load() {
     const { data } = await sb.from('glossd_cars').select('*').eq('brand', BRAND).order('created_at', { ascending: false });
-    const all = (data || []).filter(c => c.status !== 'uploading' || Date.now() - new Date(c.created_at) < 3600e3);
+    const all = (data || []).filter(c => c.status !== 'cancelled' && (c.status !== 'uploading' || Date.now() - new Date(c.created_at) < 3600e3));
     this.personal = all.filter(c => !c.agency_id && c.client_id === session.user.id);
     this.cars = CFG.team && Team.space ? all.filter(c => c.agency_id === Team.space) : (CFG.team ? this.personal : all);
     if (CFG.team) Team.tabs();
@@ -182,7 +186,14 @@ const Client = {
     const drop = CFG.dropzone ? `<label class="dropzone" style="grid-column:1/-1" data-drop>${ICON.img}<b>${T.dropH}</b><span>${T.dropP}</span><input type="file" accept="image/*" multiple hidden data-dropinput></label>` : '';
     const banner = (CFG.checkout && !(CFG.team && Team.space)) ? (payAll || '') : (CFG.stripe2 && unpaid.length >= 2 && (!CFG.levels || Levels.current(this.cars).price * 2 > 89)) ? `<div class="card plan" style="grid-column:1/-1;background:#FFF7DA;border-color:#F1DE9B"><div style="flex:1;min-width:220px;font-size:14px">${T.pay2Text}</div><a class="btn pri" href="${this.payUrl(unpaid[0], CFG.stripe2)}">${T.pay2}</a></div>` : '';
     setTimeout(() => this.afterRender(), 0);
-    el.innerHTML = drop + banner + this.cars.map(c => {
+    const arch = c => !!(c.options && c.options.archived);
+    const list = this.cars.filter(c => this.showArch || !arch(c)), nArch = this.cars.filter(arch).length;
+    const mine = c => c.client_id === session.user.id || (c.agency_id && CFG.team && Team.owner(c.agency_id));
+    const own = c => !(c.paid && !c.agency_id && !(c.options && (c.options.slot || c.options.free_credit)));
+    const tools = c => !mine(c) || !T.cancelJob ? '' : ['received', 'awaiting_payment'].includes(c.status) && own(c) ? `<button class="linkbtn" type="button" data-cancel="${c.id}">${T.cancelJob}</button>`
+      : c.status === 'ready' && (c.paid || c.agency_id || !CFG.payToDownload) ? `<button class="linkbtn" type="button" data-arch="${c.id}" data-on="${arch(c) ? '' : '1'}">${arch(c) ? T.unarchive : T.archive}</button>` : '';
+    const archBtn = nArch && T.showArch ? `<div style="grid-column:1/-1;text-align:center"><button class="linkbtn" type="button" data-showarch>${this.showArch ? T.hideArch : T.showArch(nArch)}</button></div>` : '';
+    el.innerHTML = drop + banner + list.map(c => {
       const st = STEP[c.status];
       return `<article class="card car" data-id="${c.id}"><div class="ph" data-cover><span class="badge st s-${c.status}${CFG.payToDownload && !c.paid && c.status === 'ready' ? ' s-awaiting_payment' : ''}">${CFG.payToDownload && !c.paid && c.status === 'ready' ? T.readyUnpaid : STATUS[c.status]}</span></div><div class="bd">
       <h3>${esc(c.title)}</h3>
@@ -195,9 +206,10 @@ const Client = {
       ${!CFG.payToDownload && c.status === 'awaiting_payment' && CFG.checkout && !c.agency_id ? `<button class="btn pri full" data-payall>${T.payThis(Levels.quote(this.cars, 1).total)}</button>` : ''}
       ${c.status === 'awaiting_payment' && !(CFG.checkout && !c.agency_id) ? (CFG.levels && me.plan !== 'monthly' ? Levels.payButton(c, this.cars) : CFG.stripe ? `<a class="btn pri full" href="${this.payUrl(c)}">${T.pay}</a>` : `<div class="msg ok" style="margin:0">${T.noPayLink}</div>`) : ''}
       ${c.status === 'ready' && (!CFG.payToDownload || c.paid || c.agency_id) ? `<button class="btn ok full" data-zip>${ICON.dl} ${T.download}</button>` : ''}
+      ${tools(c) ? `<div class="cartools">${tools(c)}</div>` : ''}
       </div></article>`;
-    }).join('');
-    for (const c of this.cars) {
+    }).join('') + archBtn;
+    for (const c of list) {
       const card = el.querySelector(`[data-id="${c.id}"]`);
       const base = `clients/${c.client_id}/${c.id}`;
       const locked = CFG.payToDownload && !c.paid && !c.agency_id;
@@ -213,7 +225,20 @@ const Client = {
       const z = card.querySelector('[data-zip]'); if (z) z.onclick = () => zipDownload(outs, c.title, z);
     }
   },
-  afterRender() { Drop.bind(); $$('[data-payall]').forEach(b => b.onclick = () => Pay.all(b)); },
+  afterRender() {
+    Drop.bind(); $$('[data-payall]').forEach(b => b.onclick = () => Pay.all(b));
+    $$('[data-cancel]').forEach(b => b.onclick = async () => {
+      const c = this.cars.find(x => x.id === b.dataset.cancel); if (!c || !confirm(T.cancelQ(c.title))) return;
+      b.disabled = true; const { error } = await sb.rpc('aspeto_cancel_job', { p_id: c.id });
+      if (error) { toast(/already_started/.test(error.message) ? T.cancelLate : /already_paid/.test(error.message) ? T.cancelPaid : T.dlFail); b.disabled = false; return; }
+      toast(T.cancelled); this.load();
+    });
+    $$('[data-arch]').forEach(b => b.onclick = async () => {
+      b.disabled = true; const { error } = await sb.rpc('aspeto_archive_job', { p_id: b.dataset.arch, p_on: !!b.dataset.on });
+      if (error) { toast(T.dlFail); b.disabled = false; return; } toast(b.dataset.on ? T.archived : T.unarchived); this.load();
+    });
+    $$('[data-showarch]').forEach(b => b.onclick = () => { this.showArch = !this.showArch; this.render(); });
+  },
   payUrl(c, link) {
     const s = link || CFG.stripe; if (!s) return '#';
     return s + (s.includes('?') ? '&' : '?') + 'prefilled_email=' + encodeURIComponent(session.user.email) + '&client_reference_id=' + c.id;
@@ -410,7 +435,7 @@ const Team = {
   extras() {
     const link = `${location.origin}${location.pathname}?ref=${me.ref_code || ''}`;
     return `${me.credits > 0 ? `<div class="credit">${T.credits(me.credits)}</div>` : ''}
-      <div class="invite ref"><div><b>${T.refH}</b><span class="small">${T.refP}</span></div><div class="copy"><input readonly value="${esc(link)}"><button class="btn sec sm" data-copy="${esc(link)}">${T.copy}</button><a class="btn sec sm" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(T.refMsg(link))}">WhatsApp</a></div></div>
+      ${CFG.referral === false ? '' : `<div class="invite ref"><div><b>${T.refH}</b><span class="small">${T.refP}</span></div><div class="copy"><input readonly value="${esc(link)}"><button class="btn sec sm" data-copy="${esc(link)}">${T.copy}</button><a class="btn sec sm" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(T.refMsg(link))}">WhatsApp</a></div></div>`}
       ${this.agencies.length ? '' : `<p class="small teamhint">${T.teamHint} <a href="#" data-newagency2>${T.createTeam}</a></p>`}`;
   },
   bindCard() {
