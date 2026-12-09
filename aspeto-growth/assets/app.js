@@ -16,6 +16,12 @@ const ICON = {
 };
 const BRAND = CFG.brand || 'glossd';
 const T = Object.assign({
+  slBase: n => `${n} in the plan`, slRoll: (n, m) => `+${n} carried over from ${m}`, slExtra: n => `+${n} extra`,
+  slUsed: (u, t) => `<b>${u} of ${t}</b> used this month`, slNote: (q, m) => `Unused ones carry over to ${m} (up to ${q}).`,
+  slMoreH: 'Need more this month?', slMoreP: p => `€${p} each · open instantly after payment`, slFullH: m => `${m} is full`,
+  slBuy: 'Open more', slBuyN: (n, t) => `Open ${n} more · €${t}`, slAskOwner: 'Ask your director to open more.',
+  slWa: (n, m, t, a) => `Hi, I'd like to open ${n} more in ${m}${a ? ' for ' + a : ''} (€${t}).`, slFullToast: m => `You've used all of ${m}. Open more to keep sending.`,
+  slNewMonth: (m, t, r) => `New month: ${m} · ${t} open${r ? ` (${r} carried over)` : ''}`,
   status: { uploading: 'Uploading', awaiting_payment: 'Awaiting payment', received: 'Received', in_studio: 'In the studio', ready: 'Ready' },
   shots: ['Front 3/4', 'Side', 'Rear 3/4', 'Front', 'Rear', 'Wheel', 'Interior', 'Dashboard'], maxp: 12, locale: 'en-GB', zip: 'glossd',
   preparing: 'Preparing…', dlFail: 'Download failed. Try again.', create: 'Create my account', login: 'Log in',
@@ -130,6 +136,20 @@ async function onSession(s) {
 }
 $('#logout') && ($('#logout').onclick = async () => { await sb.auth.signOut(); location.reload(); });
 
+/* admin: this month's slots per monthly client / agency, and a manual top-up (paid outside Stripe) */
+const AdminSlots = {
+  args(k) { const [t, id] = k.split(':'); return { p_client: t === 'c' ? id : null, p_agency: t === 'a' ? id : null }; },
+  show(k, s) { const el = $(`[data-slinfo="${k}"]`); if (el && s && s.active) el.textContent = `${new Date(s.month + 'T12:00').toLocaleDateString('en', { month: 'short' })}: ${s.used}/${s.total} used (${s.base} plan${s.rollover ? ' +' + s.rollover + ' carried' : ''}${s.extra ? ' +' + s.extra + ' extra' : ''})`; },
+  fill() {
+    $$('[data-slinfo]').forEach(async el => { const k = el.dataset.slinfo; const { data } = await sb.rpc('aspeto_admin_slots', this.args(k)); this.show(k, data); });
+    $$('[data-sladd]').forEach(b => b.onclick = async () => {
+      const n = parseInt(prompt('How many extra properties to open this month? (use a negative number to remove)', '5'), 10); if (!n) return;
+      const { data, error } = await sb.rpc('aspeto_admin_slots', Object.assign(this.args(b.dataset.sladd), { p_add: n }));
+      toast(error ? 'Could not save' : `Done: ${data.left} left this month`); this.show(b.dataset.sladd, data);
+    });
+  },
+};
+
 /* ---------------- CLIENT ---------------- */
 const Client = {
   cars: [],
@@ -139,13 +159,16 @@ const Client = {
     this.personal = all.filter(c => !c.agency_id && c.client_id === session.user.id);
     this.cars = CFG.team && Team.space ? all.filter(c => c.agency_id === Team.space) : (CFG.team ? this.personal : all);
     if (CFG.team) Team.tabs();
+    this.slots = null;
+    if (CFG.slots) { const a = CFG.team && Team.space ? Team.agencies.find(x => x.id === Team.space) : null; if (a ? a.plan === 'monthly' : (!Team.space && me.plan === 'monthly')) this.slots = await Slots.load(a ? a.id : null); }
     this.plan(); this.render();
   },
   plan() {
     const p = $('#plan'); const month = new Date(); month.setDate(1); month.setHours(0, 0, 0, 0);
     const used = this.cars.filter(c => c.submitted_at && new Date(c.submitted_at) >= month).length;
-    if (CFG.team && Team.space) { p.innerHTML = Team.card(this.cars); Team.bindCard(); return; }
+    if (CFG.team && Team.space) { p.innerHTML = Team.card(this.cars); Team.bindCard(); if (this.slots && this.slots.active && Team.owner()) { const a = Team.agencies.find(x => x.id === Team.space); Slots.bind(Team.space, (a && a.extra_price) || 29); } return; }
     if (me.plan !== 'monthly' && CFG.levels) { p.innerHTML = Levels.card(this.cars) + (CFG.team ? Team.extras() : ''); Levels.celebrate(this.cars); if (CFG.team) Team.bindCard(); return; }
+    if (this.slots && this.slots.active) { p.innerHTML = `<div class="team">${Slots.inner(this.slots, { plan: CFG.monthly ? CFG.monthly.name : '', buy: true, price: CFG.monthly ? CFG.monthly.extra : 19 })}</div>` + (CFG.team ? Team.extras() : ''); Slots.bind(null, CFG.monthly ? CFG.monthly.extra : 19); if (CFG.team) Team.bindCard(); Slots.newMonth(session.user.id, this.slots); return; }
     p.innerHTML = me.plan === 'monthly' ? T.planMonthly(used, me.quota || 20) : T.planPack();
   },
   async render() {
@@ -275,6 +298,51 @@ const Pay = {
   },
 };
 
+/* monthly plans: properties ("slots") per calendar month, extra slots bought for the month, unused ones carried over */
+const Slots = {
+  async load(agency) { const { data, error } = await sb.rpc('aspeto_my_slots', { p_agency: agency || null }); return error ? null : data; },
+  month(m, offset = 0) { const d = new Date(m + 'T12:00:00'); d.setMonth(d.getMonth() + offset); const s = d.toLocaleDateString(T.locale || 'pt-PT', { month: 'long' }); return s.charAt(0).toUpperCase() + s.slice(1); },
+  inner(s, o) {
+    const pct = s.total ? Math.min(100, s.used / s.total * 100) : 100;
+    const chips = [`<span>${T.slBase(s.base)}</span>`];
+    if (s.rollover) chips.push(`<span class="g">${T.slRoll(s.rollover, this.month(s.month, -1))}</span>`);
+    if (s.extra) chips.push(`<span class="g">${T.slExtra(s.extra)}</span>`);
+    const buy = o.buy ? `<div class="sl-buy${s.left <= 0 ? ' hot' : ''}" id="slbuy"><div><b>${s.left <= 0 ? T.slFullH(this.month(s.month)) : T.slMoreH}</b><span class="small">${T.slMoreP(o.price)}</span></div>
+        <div class="sl-act"><div class="step"><button type="button" data-sl="-1" aria-label="-">−</button><input type="number" min="1" max="100" value="${s.left <= 0 ? Math.max(1, Math.min(5, s.base)) : 1}" data-sln><button type="button" data-sl="1" aria-label="+">+</button></div>
+        <button class="btn pri sm" data-slbuy>${T.slBuy}</button></div></div>`
+      : (s.left <= 0 ? `<div class="sl-buy hot"><div><b>${T.slFullH(this.month(s.month))}</b><span class="small">${T.slAskOwner}</span></div></div>` : '');
+    return `<div class="lv-top"><div><span class="lv-badge lv-3">${ICON.check} ${this.month(s.month)} · ${o.plan}</span>
+        <p class="lv-price">${T.slUsed(s.used, s.total)}</p></div>
+        <div class="lv-saved"><b>${s.left}</b><span>${T.left}</span></div></div>
+      <div class="lv-bar"><i style="width:${pct}%"></i></div>
+      <div class="sl-chips">${chips.join('')}</div>
+      <p class="small sl-note">${T.slNote(s.base, this.month(s.month, 1))}</p>${buy}`;
+  },
+  bind(agency, price) {
+    const n = $('[data-sln]'); if (!n) return;
+    const tot = () => { const v = Math.max(1, Math.min(100, Math.floor(+n.value) || 1)); n.value = v; $('[data-slbuy]').textContent = T.slBuyN(v, v * price); };
+    $$('[data-sl]').forEach(b => b.onclick = () => { n.value = (+n.value || 1) + +b.dataset.sl; tot(); });
+    n.oninput = tot; tot();
+    $('[data-slbuy]').onclick = e => this.buy(e.currentTarget, +n.value, agency, price);
+  },
+  async buy(btn, n, agency, price) {
+    btn.disabled = true; const old = btn.textContent; btn.textContent = T.preparing;
+    try {
+      const { data } = await sb.functions.invoke('aspeto-checkout', { body: { action: 'slots', n, agency } });
+      if (data && data.url) { location.href = data.url; return; } throw 0;
+    } catch (e) {
+      const m = this.month(Client.slots.month);
+      location.href = `https://wa.me/${CFG.wa}?text=${encodeURIComponent(T.slWa(n, m, n * price, agency ? (Team.agencies.find(x => x.id === agency) || {}).name : ''))}`;
+    }
+    btn.disabled = false; btn.textContent = old;
+  },
+  full() { toast(T.slFullToast(this.month(Client.slots.month))); const b = $('#slbuy'); if (b) { b.scrollIntoView({ behavior: 'smooth', block: 'center' }); b.classList.add('pulse'); setTimeout(() => b.classList.remove('pulse'), 1600); } },
+  newMonth(key, s) {
+    let last = null; try { last = localStorage.getItem('slm_' + key); localStorage.setItem('slm_' + key, s.month); } catch (e) {}
+    if (last && last !== s.month) setTimeout(() => toast(T.slNewMonth(this.month(s.month), s.total, s.rollover)), 600);
+  },
+};
+
 /* drag and drop: drop the photos of one property anywhere in the zone */
 const Drop = {
   bind() {
@@ -326,12 +394,15 @@ const Team = {
     const used = cars.filter(c => c.submitted_at && new Date(c.submitted_at) >= month).length;
     const mem = this.members.filter(m => m.agency_id === a.id);
     const link = `${location.origin}${location.pathname}?convite=${a.invite_code}`;
+    const sl = Client.slots && Client.slots.active ? Client.slots : null;
+    if (sl) Slots.newMonth(a.id, sl);
+    if (!this.owner() && sl) return `<div class="team">${Slots.inner(sl, { plan: esc(a.name), buy: false })}</div>`;
     if (!this.owner()) return `<div class="team"><div><span class="lv-badge lv-3">${ICON.check} ${esc(a.name)}</span><p class="lv-price">${a.plan === 'monthly' ? T.memberPaid : T.memberNoPlan}</p></div></div>`;
     const per = mem.map(m => `<li><span>${esc(this.memberName(m.user_id))}${m.role === 'owner' ? ' · ' + T.director : ''}</span><b>${cars.filter(c => c.client_id === m.user_id && c.submitted_at && new Date(c.submitted_at) >= month).length}</b></li>`).join('');
-    return `<div class="team"><div class="lv-top"><div><span class="lv-badge lv-3">${ICON.check} ${esc(a.name)}</span>
+    return `<div class="team">${sl ? Slots.inner(sl, { plan: esc(a.name), buy: true, price: a.extra_price || 29 }) : `<div class="lv-top"><div><span class="lv-badge lv-3">${ICON.check} ${esc(a.name)}</span>
       <p class="lv-price">${a.plan === 'monthly' ? T.teamPlan(used, a.quota) : T.teamNoPlan}</p></div>
       ${a.plan === 'monthly' ? `<div class="lv-saved"><b>${Math.max(0, a.quota - used)}</b><span>${T.left}</span></div>` : `<a class="btn pri sm" href="${CFG.agencyPage}#form">${T.activate}</a>`}</div>
-      ${a.plan === 'monthly' ? `<div class="lv-bar"><i style="width:${Math.min(100, used / a.quota * 100)}%"></i></div>` : ''}
+      ${a.plan === 'monthly' ? `<div class="lv-bar"><i style="width:${Math.min(100, used / a.quota * 100)}%"></i></div>` : ''}`}
       <div class="invite"><div><b>${T.inviteH}</b><span class="small">${T.inviteP}</span></div><div class="copy"><input readonly value="${esc(link)}"><button class="btn sec sm" data-copy="${esc(link)}">${T.copy}</button><a class="btn sec sm" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(T.inviteMsg(a.name, link))}">WhatsApp</a></div></div>
       <ul class="usage"><li class="h"><span>${T.team} (${mem.length})</span><b>${T.thisMonth}</b></li>${per}</ul></div>`;
   },
@@ -352,6 +423,7 @@ const Team = {
 const Sheet = {
   files: [],
   open() {
+    if (Client.slots && Client.slots.active && Client.slots.left <= 0) { Slots.full(); return; }
     if (CFG.payToDownload && !(CFG.team && Team.space) && me && me.plan !== 'monthly' && !(me.credits > 0) && Client.personal && Client.personal.filter(c => !c.paid && c.status !== 'uploading').length >= 2) { toast(T.unpaidLimit); const b = $('[data-payall]'); if (b) b.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
     this.files = []; const sh = $('#sheet');
     $('#ncForm').reset(); $('#ncForm').classList.remove('hide'); $('#ncDone').classList.add('hide'); $('#ncProg').classList.add('hide');
@@ -409,7 +481,7 @@ const Sheet = {
     }
     if (!ok) { toast(T.upFail); $('#ncSend').disabled = false; return; }
     const { data: upd, error: ue2 } = await sb.from('glossd_cars').update({ photos_in: ok, status: 'received' }).eq('id', car.id).select().single();
-    if (ue2) { toast(/unpaid_limit/.test(ue2.message) ? T.unpaidLimit : T.upFail); $('#ncSend').disabled = false; Client.load(); return; }
+    if (ue2) { if (/no_slots/.test(ue2.message)) { Sheet.close(); await Client.load(); Slots.full(); $('#ncSend').disabled = false; return; } toast(/unpaid_limit/.test(ue2.message) ? T.unpaidLimit : T.upFail); $('#ncSend').disabled = false; Client.load(); return; }
     f.classList.add('hide'); $('#ncDone').classList.remove('hide');
     const pay = upd && upd.status === 'awaiting_payment';
     $('#ncDoneT').textContent = T.doneT(pay);
@@ -452,8 +524,10 @@ const Admin = {
     const el = $('#adList');
     if (this.tab === 'agencies') {
       el.innerHTML = this.agencies.length ? `<table class="cl"><tr><th>Agency</th><th>Director</th><th>Team</th><th>Jobs this month</th><th>Plan</th><th>Style</th></tr>${this.agencies.map(a => { const m = this.agMembers.filter(x => x.agency_id === a.id); const own = this.clients[a.owner] || {}; const month = new Date(); month.setDate(1); month.setHours(0, 0, 0, 0); const used = this.cars.filter(c => c.agency_id === a.id && c.submitted_at && new Date(c.submitted_at) >= month).length;
-        return `<tr><td><b>${esc(a.name)}</b><div class="small">invite: ${esc(a.invite_code)}</div></td><td>${esc(own.name || '')}<div class="small">${esc(own.email || '')}${own.whatsapp ? ' · ' + esc(own.whatsapp) : ''}</div></td><td>${m.length}</td><td>${used}</td><td><select data-agplan="${a.id}"><option value="none" ${a.plan === 'none' ? 'selected' : ''}>No plan</option><option value="monthly" ${a.plan === 'monthly' ? 'selected' : ''}>Monthly plan</option></select> <input type="number" min="1" max="1000" value="${a.quota}" data-agquota="${a.id}" style="width:64px"> /mo</td><td><textarea data-agstyle="${a.id}" rows="2" maxlength="500" style="width:100%;min-width:160px">${esc(a.style || '')}</textarea></td></tr>`; }).join('')}</table>` : '<div class="empty card"><h2>No agencies yet</h2><p>Directors create one when they sign up.</p></div>';
+        return `<tr><td><b>${esc(a.name)}</b><div class="small">invite: ${esc(a.invite_code)}</div></td><td>${esc(own.name || '')}<div class="small">${esc(own.email || '')}${own.whatsapp ? ' · ' + esc(own.whatsapp) : ''}</div></td><td>${m.length}</td><td>${used}</td><td><select data-agplan="${a.id}"><option value="none" ${a.plan === 'none' ? 'selected' : ''}>No plan</option><option value="monthly" ${a.plan === 'monthly' ? 'selected' : ''}>Monthly plan</option></select> <input type="number" min="1" max="1000" value="${a.quota}" data-agquota="${a.id}" style="width:64px"> /mo${a.plan === 'monthly' ? `<div class="small" data-slinfo="a:${a.id}">…</div><button class="btn sec sm" data-sladd="a:${a.id}">+ extra this month</button>` : ''}<div class="small">Extra €<input type="number" min="1" max="500" value="${a.extra_price || 29}" data-agextra="${a.id}" style="width:52px">/property</div></td><td><textarea data-agstyle="${a.id}" rows="2" maxlength="500" style="width:100%;min-width:160px">${esc(a.style || '')}</textarea></td></tr>`; }).join('')}</table>` : '<div class="empty card"><h2>No agencies yet</h2><p>Directors create one when they sign up.</p></div>';
       $$('[data-agplan]').forEach(x => x.onchange = async () => { const { error } = await sb.from('aspeto_agencies').update({ plan: x.value }).eq('id', x.dataset.agplan); toast(error ? 'Could not save' : 'Agency plan updated'); });
+      $$('[data-agextra]').forEach(x => x.onchange = async () => { const { error } = await sb.from('aspeto_agencies').update({ extra_price: +x.value }).eq('id', x.dataset.agextra); toast(error ? 'Could not save' : 'Extra price updated'); });
+      AdminSlots.fill();
       $$('[data-agquota]').forEach(x => x.onchange = async () => { const { error } = await sb.from('aspeto_agencies').update({ quota: +x.value }).eq('id', x.dataset.agquota); toast(error ? 'Could not save' : 'Quota updated'); });
       $$('[data-agstyle]').forEach(x => x.onchange = async () => { const { error } = await sb.from('aspeto_agencies').update({ style: x.value.trim() || null }).eq('id', x.dataset.agstyle); toast(error ? 'Could not save' : 'Style saved'); });
       return;
@@ -462,8 +536,9 @@ const Admin = {
       const groups = {}; this.clist.filter(c => c.company && c.plan !== 'monthly').forEach(c => { const k = c.company.trim().toLowerCase(); (groups[k] = groups[k] || []).push(c); });
       const hot = Object.values(groups).filter(g => g.length >= 3);
       const alert = hot.length ? `<div class="note" style="margin-bottom:12px;background:#FFF4DE;border-color:#F1DE9B"><b>Go to the director:</b> ${hot.map(g => `${esc(g[0].company)} has ${g.length} consultants paying separately`).join(' · ')}</div>` : '';
-      el.innerHTML = alert + `<table class="cl"><tr><th>Client</th><th>Contact</th><th>Jobs</th><th>Plan</th><th>Style</th></tr>${this.clist.map(c => `<tr><td><b>${esc(c.company || c.name || '—')}</b><div class="small">${esc(c.name || '')}${c.credits ? ` · ${c.credits} free` : ''}${c.referred_by ? ' · referred' : ''}</div></td><td>${esc(c.email)}<div class="small">${esc(c.whatsapp || '')}</div></td><td>${this.cars.filter(x => x.client_id === c.id).length}</td><td><select data-plan="${c.id}"><option value="pack" ${c.plan === 'pack' ? 'selected' : ''}>Pay per job</option><option value="monthly" ${c.plan === 'monthly' ? 'selected' : ''}>Monthly plan</option></select> <input type="number" min="1" max="1000" value="${c.quota || 20}" data-quota="${c.id}" style="width:64px" title="Jobs per month"> /mo</td><td><textarea data-style="${c.id}" rows="2" maxlength="500" placeholder="Saved style: tone, sky, logo…" style="width:100%;min-width:180px">${esc(c.style || '')}</textarea></td></tr>`).join('')}</table>`;
+      el.innerHTML = alert + `<table class="cl"><tr><th>Client</th><th>Contact</th><th>Jobs</th><th>Plan</th><th>Style</th></tr>${this.clist.map(c => `<tr><td><b>${esc(c.company || c.name || '—')}</b><div class="small">${esc(c.name || '')}${c.credits ? ` · ${c.credits} free` : ''}${c.referred_by ? ' · referred' : ''}</div></td><td>${esc(c.email)}<div class="small">${esc(c.whatsapp || '')}</div></td><td>${this.cars.filter(x => x.client_id === c.id).length}</td><td><select data-plan="${c.id}"><option value="pack" ${c.plan === 'pack' ? 'selected' : ''}>Pay per job</option><option value="monthly" ${c.plan === 'monthly' ? 'selected' : ''}>Monthly plan</option></select> <input type="number" min="1" max="1000" value="${c.quota || 20}" data-quota="${c.id}" style="width:64px" title="Jobs per month"> /mo${CFG.adminBrand === 'aspeto' && c.plan === 'monthly' ? `<div class="small" data-slinfo="c:${c.id}">…</div><button class="btn sec sm" data-sladd="c:${c.id}">+ extra this month</button>` : ''}</td><td><textarea data-style="${c.id}" rows="2" maxlength="500" placeholder="Saved style: tone, sky, logo…" style="width:100%;min-width:180px">${esc(c.style || '')}</textarea></td></tr>`).join('')}</table>`;
       $$('[data-plan]').forEach(s => s.onchange = async () => { const { error } = await sb.from('glossd_clients').update({ plan: s.value }).eq('id', s.dataset.plan); toast(error ? 'Could not save' : 'Plan updated'); });
+      AdminSlots.fill();
       $$('[data-quota]').forEach(s => s.onchange = async () => { const { error } = await sb.from('glossd_clients').update({ quota: +s.value }).eq('id', s.dataset.quota); toast(error ? 'Could not save' : 'Monthly jobs updated'); });
       $$('[data-style]').forEach(s => s.onchange = async () => { const { error } = await sb.from('glossd_clients').update({ style: s.value.trim() || null }).eq('id', s.dataset.style); toast(error ? 'Could not save' : 'Style saved'); });
       return;

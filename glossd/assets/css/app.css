@@ -210,3 +210,19 @@ table.cl td,table.cl th{padding:12px;border-bottom:1px solid var(--line);text-al
 details.more{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:6px 0 14px;background:#fff}
 details.more summary{cursor:pointer;font-weight:600;font-size:14px}
 details.more[open] summary{margin-bottom:12px}
+/* monthly slots */
+.sl-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.sl-chips span{font-size:12px;padding:4px 10px;border-radius:999px;background:#F1EFE8;color:#3d3d3d}
+.sl-chips span.g{background:#E4EFE9;color:#02332C;font-weight:600}
+.sl-note{margin:8px 0 0}
+.sl-buy{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;padding:12px 14px;border-radius:12px;background:#FAF8F2;border:1px solid #ECE7D8}
+.sl-buy>div:first-child{display:flex;flex-direction:column;gap:2px;min-width:180px}
+.sl-buy.hot{background:#FFF7DA;border-color:#F1DE9B}
+.sl-buy.pulse{animation:slp .5s ease 3}
+@keyframes slp{50%{transform:scale(1.02);box-shadow:0 0 0 4px #F1DE9B}}
+.sl-act{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.step{display:inline-flex;align-items:center;border:1px solid #DDD7C6;border-radius:10px;overflow:hidden;background:#fff}
+.step button{border:0;background:none;width:34px;height:34px;font-size:18px;cursor:pointer;color:inherit}
+.step button:hover{background:#F1EFE8}
+.step input{width:46px;height:34px;border:0;text-align:center;font:inherit;font-weight:600;-moz-appearance:textfield}
+.step input::-webkit-outer-spin-button,.step input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
