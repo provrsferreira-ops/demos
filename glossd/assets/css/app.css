@@ -249,3 +249,5 @@ details.more[open] summary{margin-bottom:12px}
 .pc .btn{margin-top:6px}
 .packline{font-size:13px;margin-left:8px}
 .pk-on{color:#02332C;font-weight:600}
+.simple>p{margin:0 0 2px;font-size:15px}
+.simple>p .small{display:block;margin-top:2px}
