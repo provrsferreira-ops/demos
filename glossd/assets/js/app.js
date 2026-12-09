@@ -126,6 +126,7 @@ async function onSession(s) {
   $('#whoEmail').textContent = s.user.email;
   if (MODE === 'admin') {
     const { data: isA } = await sb.rpc('glossd_is_admin');
+    if (!isA && CFG.adminBrand === 'aspeto') { const { data: isE } = await sb.rpc('aspeto_is_editor'); if (isE) { Admin.editor = true; document.body.classList.add('is-editor'); $('#dash').classList.remove('hide'); Admin.load(); return; } }
     if (!isA) { $('#dash').classList.remove('hide'); $('#dash').innerHTML = '<div class="empty card"><h2>No admin access</h2><p>This account is not an admin.</p></div>'; return; }
     $('#dash').classList.remove('hide'); Admin.load(); Push.init(); return;
   }
@@ -596,18 +597,27 @@ function bindSheet() {
 const Admin = {
   cars: [], clients: {}, tab: 'received',
   async load() {
+    if (this.editor) {
+      const { data: cars } = await sb.from('glossd_cars').select('*').eq('brand', 'aspeto').in('status', ['received', 'in_studio', 'ready']).order('submitted_at', { ascending: true, nullsFirst: false });
+      this.cars = cars || []; this.clients = {}; this.clist = []; this.agencies = []; this.agMembers = []; this.agName = {};
+      const { data: st } = await sb.rpc('aspeto_editor_styles', { p_ids: this.cars.map(c => c.id) }); this.styles = Object.fromEntries((st || []).map(r => [r.id, r.style]));
+      if (this.tab === 'awaiting_payment' || this.tab === 'clients' || this.tab === 'agencies') this.tab = 'received';
+      this.tabs(); this.bind(); this.render(); return;
+    }
     const [{ data: cars }, { data: cls }] = await Promise.all([
       sb.from('glossd_cars').select('*').neq('status', 'uploading').order('submitted_at', { ascending: true, nullsFirst: false }),
       sb.from('glossd_clients').select('*').order('created_at', { ascending: false })]);
     this.cars = (cars || []).filter(c => !CFG.adminBrand || c.brand === CFG.adminBrand); this.clients = Object.fromEntries((cls || []).map(c => [c.id, c])); this.clist = cls || [];
     const [{ data: ag }, { data: mem }] = await Promise.all([sb.from('aspeto_agencies').select('*').order('created_at', { ascending: false }), sb.from('aspeto_agency_members').select('*')]);
     this.agencies = ag || []; this.agMembers = mem || []; this.agName = Object.fromEntries(this.agencies.map(a => [a.id, a.name]));
+    if (CFG.adminBrand === 'aspeto') { const { data: ed } = await sb.from('aspeto_editors').select('*').order('created_at'); this.editors = ed || []; const { data: st } = await sb.rpc('aspeto_editor_styles', { p_ids: this.cars.map(c => c.id) }); this.styles = Object.fromEntries((st || []).map(r => [r.id, r.style])); }
     this.tabs(); this.bind(); this.render();
   },
   tabs() {
     const n = s => this.cars.filter(c => c.status === s).length;
-    const T = [['received', 'New'], ['in_studio', 'In studio'], ['awaiting_payment', 'Awaiting payment'], ['ready', 'Ready'], ['clients', 'Clients'], ['agencies', 'Agencies']];
-    $('#adTabs').innerHTML = T.map(([k, l]) => `<button data-t="${k}" class="${this.tab === k ? 'on' : ''}">${l}${k === 'clients' ? `<b>${this.clist.length}</b>` : k === 'agencies' ? `<b>${this.agencies.length}</b>` : n(k) ? `<b>${n(k)}</b>` : ''}</button>`).join('');
+    const T = this.editor ? [['received', 'New'], ['in_studio', 'In studio'], ['ready', 'Delivered']]
+      : [['received', 'New'], ['in_studio', 'In studio'], ['awaiting_payment', 'Awaiting payment'], ['ready', 'Ready'], ['clients', 'Clients'], ['agencies', 'Agencies']].concat(CFG.adminBrand === 'aspeto' ? [['editors', 'Editors']] : []);
+    $('#adTabs').innerHTML = T.map(([k, l]) => `<button data-t="${k}" class="${this.tab === k ? 'on' : ''}">${l}${k === 'clients' ? `<b>${this.clist.length}</b>` : k === 'agencies' ? `<b>${this.agencies.length}</b>` : k === 'editors' ? `<b>${(this.editors || []).filter(e => e.active).length}</b>` : n(k) ? `<b>${n(k)}</b>` : ''}</button>`).join('');
     $$('#adTabs button').forEach(b => b.onclick = () => { this.tab = b.dataset.t; this.tabs(); this.render(); });
   },
   async render() {
@@ -620,6 +630,22 @@ const Admin = {
       AdminSlots.fill();
       $$('[data-agquota]').forEach(x => x.onchange = async () => { const { error } = await sb.from('aspeto_agencies').update({ quota: +x.value }).eq('id', x.dataset.agquota); toast(error ? 'Could not save' : 'Quota updated'); });
       $$('[data-agstyle]').forEach(x => x.onchange = async () => { const { error } = await sb.from('aspeto_agencies').update({ style: x.value.trim() || null }).eq('id', x.dataset.agstyle); toast(error ? 'Could not save' : 'Style saved'); });
+      return;
+    }
+    if (this.tab === 'editors') {
+      const m0 = new Date(); m0.setDate(1); m0.setHours(0, 0, 0, 0);
+      const stat = em => { const d = this.cars.filter(c => (c.editor_email || '').toLowerCase() === em.toLowerCase() && c.status === 'ready' && c.ready_at && new Date(c.ready_at) >= m0);
+        const hrs = d.filter(c => c.started_at).map(c => (new Date(c.ready_at) - new Date(c.submitted_at || c.started_at)) / 3600e3);
+        return { n: d.length, photos: d.reduce((t, c) => t + (c.photos_out || 0), 0), avg: hrs.length ? Math.round(hrs.reduce((a, b) => a + b, 0) / hrs.length) : null,
+          open: this.cars.filter(c => (c.editor_email || '').toLowerCase() === em.toLowerCase() && c.status === 'in_studio').length }; };
+      el.innerHTML = `<div class="card" style="padding:18px;margin-bottom:14px"><b>Add an editor</b><p class="small" style="margin:4px 0 10px">They create an account on this page with this email. They see the queue, the photos and the style notes, upload the edited photos and mark them ready. They never see client contacts, payments or plans.</p>
+        <form id="edAdd" style="display:flex;gap:8px;flex-wrap:wrap"><input name="name" placeholder="Name" maxlength="60" style="flex:1;min-width:140px"><input name="email" type="email" required placeholder="Email" maxlength="120" style="flex:2;min-width:200px"><button class="btn pri sm">Add editor</button></form></div>
+        ${(this.editors || []).length ? `<table class="cl"><tr><th>Editor</th><th>Delivered this month</th><th>Photos</th><th>Avg. hours to deliver</th><th>In studio now</th><th>Access</th></tr>${this.editors.map(e => { const s = stat(e.email);
+          return `<tr><td><b>${esc(e.name || '—')}</b><div class="small">${esc(e.email)}</div></td><td>${s.n}</td><td>${s.photos}</td><td>${s.avg == null ? '—' : s.avg + ' h'}</td><td>${s.open}</td>
+          <td><label class="small"><input type="checkbox" data-edon="${esc(e.email)}" ${e.active ? 'checked' : ''}> active</label></td></tr>`; }).join('')}</table>` : '<div class="empty card"><h2>No editors yet</h2><p>Add the first one above.</p></div>'}`;
+      $('#edAdd').onsubmit = async ev => { ev.preventDefault(); const f = ev.target; const email = f.email.value.trim().toLowerCase();
+        const { error } = await sb.from('aspeto_editors').upsert({ email, name: f.name.value.trim() || null, active: true }); toast(error ? 'Could not add' : 'Editor added'); if (!error) this.load(); };
+      $$('[data-edon]').forEach(x => x.onchange = async () => { const { error } = await sb.from('aspeto_editors').update({ active: x.checked }).eq('email', x.dataset.edon); toast(error ? 'Could not save' : x.checked ? 'Access on' : 'Access off'); });
       return;
     }
     if (this.tab === 'clients') {
@@ -641,7 +667,8 @@ const Admin = {
       ${c.status === 'ready' ? `<span class="due" style="background:#E7F6EE;color:#0B6B3D">Delivered ${fmt(c.ready_at)}</span>` : c.status === 'awaiting_payment' ? '<span class="due" style="background:#FFF4DE;color:#8A5A00">Check Stripe for payment</span>' : `<span class="due ${left < 6 ? 'late' : ''}">${left > 0 ? 'Due in ' + Math.floor(left) + 'h' : 'Late by ' + Math.ceil(-left) + 'h'} · ${fmt(d)}</span>`}</div>
       <div class="small">${c.brand === 'aspeto' ? `Services: <b>${esc((c.options.services || []).join(', ') || 'enhance')}</b> · Type: <b>${esc(c.options.kind || '-')}</b>${c.options.extra_photos ? ` · <b>+${c.options.extra_photos * 10} extra photos</b>${c.options.addons_paid || !c.paid ? '' : ' (waiting for payment)'}` : ''}` : `Plate: <b>${{ keep: 'keep as is', blur: 'blur it', logo: 'dealer logo on plate' }[c.plate]}</b>`} · ${c.photos_in} photos in · ${c.photos_out} studio photos out</div>
       ${c.notes ? `<div class="note">${esc(c.notes)}</div>` : ''}
-      ${cl.style ? `<div class="note" style="background:#EEF6F2;border-color:#CFE3DA"><b>Client style:</b> ${esc(cl.style)}</div>` : ''}
+      ${(this.styles && this.styles[c.id]) || cl.style ? `<div class="note" style="background:#EEF6F2;border-color:#CFE3DA"><b>Style:</b> ${esc((this.styles && this.styles[c.id]) || cl.style)}</div>` : ''}
+      ${c.editor_email && !this.editor ? `<div class="small">Editor: <b>${esc(c.editor_email)}</b></div>` : ''}
       ${c.brand === 'aspeto' && c.status !== 'ready' ? `<div class="qa"><div class="lbl">Quality check before delivery</div>${QA.map((q, i) => `<label><input type="checkbox" data-qa="${i}"> ${q}</label>`).join('')}</div>` : ''}
       <div class="lbl">Client photos</div><div class="grid" data-in></div>
       <div class="lbl">Studio photos</div><div class="grid" data-out><span class="small">None yet</span></div>
@@ -649,15 +676,16 @@ const Admin = {
         <button class="btn sec sm" data-dlin>${ICON.dl} Download originals</button>
         <label class="btn pri sm">${ICON.plus} Upload ${c.brand === 'aspeto' ? 'edited' : 'studio'} photos<input type="file" accept="image/*" multiple hidden data-upload></label>
         ${c.brand === 'aspeto' ? `<label class="btn sec sm" title="Adds a small 'Decoração virtual' label to the photos you upload next"><input type="checkbox" data-vlabel style="accent-color:#02332C"> Label as virtual staging</label>` : ''}
-        ${c.status !== 'ready' ? `<a class="btn sec sm" target="_blank" rel="noopener" href="${reshootLink(c, cl)}">Ask for a new photo</a>` : ''}
+        ${c.status !== 'ready' && !this.editor ? `<a class="btn sec sm" target="_blank" rel="noopener" href="${reshootLink(c, cl)}">Ask for a new photo</a>` : ''}
         ${c.brand === 'aspeto' && c.status === 'awaiting_payment' ? `<label class="btn sec sm" title="Adds a watermark and shows it to the client before they pay">Upload preview<input type="file" accept="image/*" hidden data-preview></label>` : ''}
-        ${c.status === 'awaiting_payment' ? '<button class="btn sec sm" data-st="received">Mark paid</button>' : ''}
-        ${c.brand === 'aspeto' && !c.paid && c.status !== 'awaiting_payment' ? '<button class="btn sec sm" data-paid>Mark paid</button>' : ''}
-        ${c.brand === 'aspeto' && !c.paid ? '<span class="due" style="background:#FFF4DE;color:#8A5A00">Unpaid · client sees watermarked previews</span>' : ''}
-        ${c.status === 'received' ? '<button class="btn sec sm" data-st="in_studio">Mark in studio</button>' : ''}
-        ${c.status !== 'ready' ? `<button class="btn ok sm" data-st="ready"${c.brand === 'aspeto' ? ' disabled data-needqa' : ''}>Mark ready</button>` : ''}
-        ${cl.whatsapp ? `<a class="btn sec sm" target="_blank" rel="noopener" href="https://wa.me/${cl.whatsapp.replace(/\D/g, '')}?text=${encodeURIComponent(c.brand === 'aspeto' ? (c.paid ? `Olá ${(cl.name || '').split(' ')[0]}, as fotos do imóvel "${c.title}" estão prontas. Pode descarregá-las aqui: ${CFG.aspetoApp}` : `Olá ${(cl.name || '').split(' ')[0]}, as fotos do imóvel "${c.title}" estão prontas! Veja como ficaram na sua área de cliente e pague para as descarregar: ${CFG.aspetoApp}`) : `Hi ${(cl.name || '').split(' ')[0]}, your studio photos of the ${c.title} are ready. Download them here: ${CFG.site}app/`)}">${ICON.wa} Tell client</a>` : ''}
+        ${!this.editor && c.status === 'awaiting_payment' ? '<button class="btn sec sm" data-st="received">Mark paid</button>' : ''}
+        ${!this.editor && c.brand === 'aspeto' && !c.paid && c.status !== 'awaiting_payment' ? '<button class="btn sec sm" data-paid>Mark paid</button>' : ''}
+        ${!this.editor && c.brand === 'aspeto' && !c.paid ? '<span class="due" style="background:#FFF4DE;color:#8A5A00">Unpaid · client sees watermarked previews</span>' : ''}
+        ${c.status === 'received' ? `<button class="btn sec sm" data-st="in_studio">${this.editor ? 'Start editing' : 'Mark in studio'}</button>` : ''}
+        ${c.status !== 'ready' ? `<button class="btn ok sm" data-st="ready"${c.brand === 'aspeto' ? ' disabled data-needqa' : ''}>${this.editor ? 'Deliver' : 'Mark ready'}</button>` : ''}
+        ${this.editor ? '' : `${cl.whatsapp ? `<a class="btn sec sm" target="_blank" rel="noopener" href="https://wa.me/${cl.whatsapp.replace(/\D/g, '')}?text=${encodeURIComponent(c.brand === 'aspeto' ? (c.paid ? `Olá ${(cl.name || '').split(' ')[0]}, as fotos do imóvel "${c.title}" estão prontas. Pode descarregá-las aqui: ${CFG.aspetoApp}` : `Olá ${(cl.name || '').split(' ')[0]}, as fotos do imóvel "${c.title}" estão prontas! Veja como ficaram na sua área de cliente e pague para as descarregar: ${CFG.aspetoApp}`) : `Hi ${(cl.name || '').split(' ')[0]}, your studio photos of the ${c.title} are ready. Download them here: ${CFG.site}app/`)}">${ICON.wa} Tell client</a>` : ''}
         <a class="btn sec sm" href="mailto:${esc(cl.email)}?subject=${encodeURIComponent(c.brand === 'aspeto' ? 'As fotos do seu imóvel estão prontas · Aspeto Growth' : 'Your studio photos are ready · Glossd')}&body=${encodeURIComponent(c.brand === 'aspeto' ? `Olá ${(cl.name || '').split(' ')[0]},\n\nAs fotos do imóvel "${c.title}" estão prontas. ${c.paid ? 'Pode descarregá-las aqui' : 'Veja como ficaram e pague para as descarregar'}: ${CFG.aspetoApp}\n\nAspeto Growth` : `Hi ${(cl.name || '').split(' ')[0]},\n\nThe studio photos of your ${c.title} are ready. Download them here: ${CFG.site}app/\n\nGlossd`)}">Email client</a>
+`}
       </div></article>`; }).join('');
     for (const c of list) {
       const card = el.querySelector(`[data-id="${c.id}"]`), base = `clients/${c.client_id}/${c.id}`;
@@ -678,6 +706,7 @@ const Admin = {
       if (t.matches('[data-dlin]')) { zipDownload(x.card._ins || await listFiles(x.base + '/in'), x.c.title + '-originals', t); return; }
       const outs = x.card._outs || await listFiles(x.base + '/out');
       if (t.dataset.st === 'ready' && !outs.length) { toast('Upload the studio photos first'); return; }
+      if (this.editor) { const { error } = await sb.rpc('aspeto_editor_update', { p_id: x.c.id, p_status: t.dataset.st, p_photos_out: outs.length || null }); toast(error ? 'Could not update' : t.dataset.st === 'ready' ? 'Delivered. The studio will tell the client.' : 'Started'); this.load(); return; }
       const { error } = await sb.from('glossd_cars').update(t.dataset.st === 'received' ? { status: 'received', paid: true } : { status: t.dataset.st }).eq('id', x.c.id); toast(error ? 'Could not update' : 'Updated'); this.load();
     });
     el.addEventListener('change', async e => {
@@ -698,7 +727,8 @@ const Admin = {
         const ext = addLabel ? 'jpg' : (((raw.name.split('.').pop() || 'jpg').toLowerCase()).replace(/[^a-z0-9]/g, '') || 'jpg');
         const { error } = await sb.storage.from(B).upload(`${x.base}/out/${x.c.brand === 'aspeto' ? 'foto' : 'studio'}-${String(n).padStart(2, '0')}${addLabel ? '-staging' : ''}.${ext}`, fl, { contentType: addLabel ? 'image/jpeg' : (raw.type || 'image/jpeg'), upsert: true }); if (!error) ok++;
         if (x.c.brand === 'aspeto' && !x.c.paid) { const wm = await watermark(fl); await sb.storage.from(B).upload(`${x.base}/preview/preview-${String(n).padStart(2, '0')}.jpg`, wm, { contentType: 'image/jpeg', upsert: true }); } }
-      await sb.from('glossd_cars').update({ photos_out: n, status: x.c.status === 'received' ? 'in_studio' : x.c.status }).eq('id', x.c.id);
+      if (this.editor) await sb.rpc('aspeto_editor_update', { p_id: x.c.id, p_status: null, p_photos_out: n });
+      else await sb.from('glossd_cars').update({ photos_out: n, status: x.c.status === 'received' ? 'in_studio' : x.c.status }).eq('id', x.c.id);
       toast(ok === fs.length ? 'Studio photos uploaded' : `${fs.length - ok} upload(s) failed`); this.load();
     });
   },
