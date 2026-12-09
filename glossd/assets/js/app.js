@@ -126,7 +126,7 @@ async function onSession(s) {
   $('#whoEmail').textContent = s.user.email;
   if (MODE === 'admin') {
     const { data: isA } = await sb.rpc('glossd_is_admin');
-    if (!isA && CFG.adminBrand === 'aspeto') { const { data: isE } = await sb.rpc('aspeto_is_editor'); if (isE) { Admin.editor = true; document.body.classList.add('is-editor'); $('#dash').classList.remove('hide'); Admin.load(); return; } }
+    if (!isA && CFG.adminBrand && CFG.editors !== false) { const { data: isE } = await sb.rpc('aspeto_is_editor', { p_brand: CFG.adminBrand }); if (isE) { Admin.editor = true; document.body.classList.add('is-editor'); $('#dash').classList.remove('hide'); Admin.load(); return; } }
     if (!isA) { $('#dash').classList.remove('hide'); $('#dash').innerHTML = '<div class="empty card"><h2>No admin access</h2><p>This account is not an admin.</p></div>'; return; }
     $('#dash').classList.remove('hide'); Admin.load(); Push.init(); return;
   }
@@ -173,7 +173,7 @@ const Client = {
     const p = $('#plan'); const month = new Date(); month.setDate(1); month.setHours(0, 0, 0, 0);
     const used = this.cars.filter(c => c.submitted_at && new Date(c.submitted_at) >= month).length;
     if (CFG.team && Team.space) { p.innerHTML = Team.card(this.cars); Team.bindCard(); Plans.bind(p); if (this.slots && this.slots.active && Team.owner()) { const a = Team.agencies.find(x => x.id === Team.space); Slots.bind(Team.space, (a && a.extra_price) || 29); } return; }
-    if (me.plan !== 'monthly' && CFG.simple) { p.innerHTML = `<div class="simple"><p>${T.simpleH(CFG.levels[0].price)} <span class="small">${T.simpleP}</span></p>${Plans.card('consultor')}</div>` + (CFG.team ? Team.extras() : ''); if (CFG.team) Team.bindCard(); Plans.bind(p); return; }
+    if (me.plan !== 'monthly' && CFG.simple) { p.innerHTML = `<div class="simple"><p>${T.simpleH(CFG.levels[0].price)} <span class="small">${T.simpleP}</span></p>${Plans.card((CFG.plans || []).some(x => !x.agency) ? 'consultor' : 'agency')}</div>` + (CFG.team ? Team.extras() : ''); if (CFG.team) Team.bindCard(); Plans.bind(p); return; }
     if (me.plan !== 'monthly' && CFG.levels) { p.innerHTML = Levels.card(this.cars) + (CFG.team ? Team.extras() : ''); Levels.celebrate(this.cars); if (CFG.team) Team.bindCard(); if (CFG.plans) Plans.bind(p); return; }
     if (this.slots && this.slots.active) { p.innerHTML = `<div class="team">${Slots.inner(this.slots, { plan: CFG.monthly ? CFG.monthly.name : '', buy: true, price: CFG.monthly ? CFG.monthly.extra : 19 })}</div>` + (CFG.team ? Team.extras() : ''); Slots.bind(null, CFG.monthly ? CFG.monthly.extra : 19); if (CFG.team) Team.bindCard(); Slots.newMonth(session.user.id, this.slots); return; }
     p.innerHTML = me.plan === 'monthly' ? T.planMonthly(used, me.quota || 20) : T.planPack();
@@ -312,7 +312,7 @@ const Pay = {
   async all(btn) {
     const old = btn.innerHTML; btn.disabled = true; btn.textContent = T.preparing;
     try {
-      const { data, error } = await sb.functions.invoke('aspeto-checkout', { body: { action: 'pay' } });
+      const { data, error } = await sb.functions.invoke(CFG.checkoutFn || 'aspeto-checkout', { body: { action: 'pay' } });
       if (error || !data || !data.url) throw new Error((data && data.error) || 'x');
       location.href = data.url; return;
     } catch (e) {
@@ -326,7 +326,7 @@ const Pay = {
   async go(btn, body) {
     const old = btn && btn.innerHTML; if (btn) { btn.disabled = true; btn.textContent = T.preparing; }
     try {
-      const { data, error } = await sb.functions.invoke('aspeto-checkout', { body });
+      const { data, error } = await sb.functions.invoke(CFG.checkoutFn || 'aspeto-checkout', { body });
       let d = data; if (error && error.context) { try { d = await error.context.json(); } catch (x) {} }
       if (d && d.url) { location.href = d.url; return true; }
       if (d && d.error === 'no_agency') { toast(T.needAgency || T.dlFail); }
@@ -335,7 +335,15 @@ const Pay = {
     if (btn) { btn.disabled = false; btn.innerHTML = old; }
     return false;
   },
-  async plan(btn, plan, interval, agency) { return this.go(btn, { action: 'plan', plan, interval, agency }); },
+  async plan(btn, plan, interval, agency) {
+    const pl = (CFG.plans || []).find(x => x.id === plan);
+    if (pl && pl.agency && !agency && CFG.team) {
+      let a = Team.agencies.find(x => Team.owner(x.id));
+      if (!a) { await Team.create(); a = Team.agencies.find(x => Team.owner(x.id)); }
+      if (!a) return false; agency = a.id;
+    }
+    return this.go(btn, { action: 'plan', plan, interval, agency });
+  },
   async addons(btn) { return this.go(btn, { action: 'addons' }); },
 };
 
@@ -401,7 +409,7 @@ const Slots = {
   async buy(btn, n, agency, price) {
     btn.disabled = true; const old = btn.textContent; btn.textContent = T.preparing;
     try {
-      const { data } = await sb.functions.invoke('aspeto-checkout', { body: { action: 'slots', n, agency } });
+      const { data } = await sb.functions.invoke(CFG.checkoutFn || 'aspeto-checkout', { body: { action: 'slots', n, agency } });
       if (data && data.url) { location.href = data.url; return; } throw 0;
     } catch (e) {
       const m = this.month(Client.slots.month);
@@ -436,13 +444,13 @@ const Team = {
   agencies: [], members: [], space: null,
   async boot() {
     let invite = null, ex = {}; try { invite = localStorage.getItem('aspeto_invite'); ex = JSON.parse(localStorage.getItem('glossd_signup') || '{}'); } catch (e) {}
-    if (invite) { const { data, error } = await sb.rpc('aspeto_join_agency', { p_code: invite }); try { localStorage.removeItem('aspeto_invite'); } catch (e) {} if (!error && data) { toast(T.joined(data.name)); this.space = data.id; } else toast(T.badInvite); }
-    if (ex.who === 'director' && ex.agency && !ex.agencyDone) { const { data } = await sb.rpc('aspeto_create_agency', { p_name: ex.agency }); ex.agencyDone = true; try { localStorage.setItem('glossd_signup', JSON.stringify(ex)); } catch (e) {} if (data) this.space = data.id; }
+    if (invite) { const { data, error } = await sb.rpc('aspeto_join_agency', { p_code: invite, p_brand: BRAND }); try { localStorage.removeItem('aspeto_invite'); } catch (e) {} if (!error && data) { toast(T.joined(data.name)); this.space = data.id; } else toast(T.badInvite); }
+    if (ex.who === 'director' && ex.agency && !ex.agencyDone) { const { data } = await sb.rpc('aspeto_create_agency', { p_name: ex.agency, p_brand: BRAND }); ex.agencyDone = true; try { localStorage.setItem('glossd_signup', JSON.stringify(ex)); } catch (e) {} if (data) this.space = data.id; }
     await this.refresh();
     if (!this.space) { let last = null; try { last = localStorage.getItem('aspeto_space'); } catch (e) {} if (last && this.agencies.some(a => a.id === last)) this.space = last; }
   },
   async refresh() {
-    const [{ data: ag }, { data: mem }] = await Promise.all([sb.from('aspeto_agencies').select('*'), sb.from('aspeto_agency_members').select('*')]);
+    const [{ data: ag }, { data: mem }] = await Promise.all([sb.from('aspeto_agencies').select('*').eq('brand', BRAND), sb.from('aspeto_agency_members').select('*')]);
     this.agencies = ag || []; this.members = mem || [];
     if (this.agencies.length) { const ids = [...new Set(this.members.map(m => m.user_id))]; const { data: cl } = await sb.from('glossd_clients').select('id,name,email').in('id', ids); this.people = Object.fromEntries((cl || []).map(c => [c.id, c])); }
   },
@@ -457,7 +465,7 @@ const Team = {
   },
   async create() {
     const name = prompt(T.agencyNameQ); if (!name || !name.trim()) return;
-    const { data, error } = await sb.rpc('aspeto_create_agency', { p_name: name.trim() });
+    const { data, error } = await sb.rpc('aspeto_create_agency', { p_name: name.trim(), p_brand: BRAND });
     if (error) { toast(T.dlFail); return; }
     this.space = data.id; await this.refresh(); Client.load();
   },
@@ -496,7 +504,7 @@ const Team = {
 /* new car sheet */
 const Sheet = {
   files: [], packs: 0,
-  limit() { return MAXP + (CFG.photoPack ? 10 * this.packs : 0); },
+  limit() { return MAXP + (CFG.photoPack ? (CFG.photoPack.n || 10) * this.packs : 0); },
   packLine() {
     if (!CFG.photoPack) return;
     let el = $('#ncPack'); if (!el) { $('#ncCount').insertAdjacentHTML('afterend', '<span id="ncPack" class="packline"></span>'); el = $('#ncPack'); }
@@ -506,7 +514,7 @@ const Sheet = {
       : `<button type="button" class="linkbtn" data-pk="1">${T.packOff(pr)}</button>`;
     $$('[data-pk]', el).forEach(b => b.onclick = () => {
       const d = +b.dataset.pk;
-      if (d < 0 && this.files.length > this.limit() - 10) { toast(T.packKeep); return; }
+      if (d < 0 && this.files.length > this.limit() - (CFG.photoPack.n || 10)) { toast(T.packKeep); return; }
       this.packs = Math.max(0, Math.min(5, this.packs + d)); this.draw();
     });
   },
@@ -598,7 +606,7 @@ const Admin = {
   cars: [], clients: {}, tab: 'received',
   async load() {
     if (this.editor) {
-      const { data: cars } = await sb.from('glossd_cars').select('*').eq('brand', 'aspeto').in('status', ['received', 'in_studio', 'ready']).order('submitted_at', { ascending: true, nullsFirst: false });
+      const { data: cars } = await sb.from('glossd_cars').select('*').eq('brand', CFG.adminBrand).in('status', ['received', 'in_studio', 'ready']).order('submitted_at', { ascending: true, nullsFirst: false });
       this.cars = cars || []; this.clients = {}; this.clist = []; this.agencies = []; this.agMembers = []; this.agName = {};
       const { data: st } = await sb.rpc('aspeto_editor_styles', { p_ids: this.cars.map(c => c.id) }); this.styles = Object.fromEntries((st || []).map(r => [r.id, r.style]));
       if (this.tab === 'awaiting_payment' || this.tab === 'clients' || this.tab === 'agencies') this.tab = 'received';
@@ -608,15 +616,15 @@ const Admin = {
       sb.from('glossd_cars').select('*').neq('status', 'uploading').order('submitted_at', { ascending: true, nullsFirst: false }),
       sb.from('glossd_clients').select('*').order('created_at', { ascending: false })]);
     this.cars = (cars || []).filter(c => !CFG.adminBrand || c.brand === CFG.adminBrand); this.clients = Object.fromEntries((cls || []).map(c => [c.id, c])); this.clist = cls || [];
-    const [{ data: ag }, { data: mem }] = await Promise.all([sb.from('aspeto_agencies').select('*').order('created_at', { ascending: false }), sb.from('aspeto_agency_members').select('*')]);
+    const [{ data: ag }, { data: mem }] = await Promise.all([sb.from('aspeto_agencies').select('*').eq('brand', CFG.adminBrand || BRAND).order('created_at', { ascending: false }), sb.from('aspeto_agency_members').select('*')]);
     this.agencies = ag || []; this.agMembers = mem || []; this.agName = Object.fromEntries(this.agencies.map(a => [a.id, a.name]));
-    if (CFG.adminBrand === 'aspeto') { const { data: ed } = await sb.from('aspeto_editors').select('*').order('created_at'); this.editors = ed || []; const { data: st } = await sb.rpc('aspeto_editor_styles', { p_ids: this.cars.map(c => c.id) }); this.styles = Object.fromEntries((st || []).map(r => [r.id, r.style])); }
+    if (CFG.adminBrand && CFG.editors !== false) { const { data: ed } = await sb.from('aspeto_editors').select('*').eq('brand', CFG.adminBrand).order('created_at'); this.editors = ed || []; const { data: st } = await sb.rpc('aspeto_editor_styles', { p_ids: this.cars.map(c => c.id) }); this.styles = Object.fromEntries((st || []).map(r => [r.id, r.style])); }
     this.tabs(); this.bind(); this.render();
   },
   tabs() {
     const n = s => this.cars.filter(c => c.status === s).length;
     const T = this.editor ? [['received', 'New'], ['in_studio', 'In studio'], ['ready', 'Delivered']]
-      : [['received', 'New'], ['in_studio', 'In studio'], ['awaiting_payment', 'Awaiting payment'], ['ready', 'Ready'], ['clients', 'Clients'], ['agencies', 'Agencies']].concat(CFG.adminBrand === 'aspeto' ? [['editors', 'Editors']] : []);
+      : [['received', 'New'], ['in_studio', 'In studio'], ['awaiting_payment', 'Awaiting payment'], ['ready', 'Ready'], ['clients', 'Clients'], ['agencies', 'Agencies']].concat(CFG.adminBrand && CFG.editors !== false ? [['editors', 'Editors']] : []);
     $('#adTabs').innerHTML = T.map(([k, l]) => `<button data-t="${k}" class="${this.tab === k ? 'on' : ''}">${l}${k === 'clients' ? `<b>${this.clist.length}</b>` : k === 'agencies' ? `<b>${this.agencies.length}</b>` : k === 'editors' ? `<b>${(this.editors || []).filter(e => e.active).length}</b>` : n(k) ? `<b>${n(k)}</b>` : ''}</button>`).join('');
     $$('#adTabs button').forEach(b => b.onclick = () => { this.tab = b.dataset.t; this.tabs(); this.render(); });
   },
@@ -644,15 +652,15 @@ const Admin = {
           return `<tr><td><b>${esc(e.name || '—')}</b><div class="small">${esc(e.email)}</div></td><td>${s.n}</td><td>${s.photos}</td><td>${s.avg == null ? '—' : s.avg + ' h'}</td><td>${s.open}</td>
           <td><label class="small"><input type="checkbox" data-edon="${esc(e.email)}" ${e.active ? 'checked' : ''}> active</label></td></tr>`; }).join('')}</table>` : '<div class="empty card"><h2>No editors yet</h2><p>Add the first one above.</p></div>'}`;
       $('#edAdd').onsubmit = async ev => { ev.preventDefault(); const f = ev.target; const email = f.email.value.trim().toLowerCase();
-        const { error } = await sb.from('aspeto_editors').upsert({ email, name: f.name.value.trim() || null, active: true }); toast(error ? 'Could not add' : 'Editor added'); if (!error) this.load(); };
-      $$('[data-edon]').forEach(x => x.onchange = async () => { const { error } = await sb.from('aspeto_editors').update({ active: x.checked }).eq('email', x.dataset.edon); toast(error ? 'Could not save' : x.checked ? 'Access on' : 'Access off'); });
+        const { error } = await sb.from('aspeto_editors').upsert({ email, brand: CFG.adminBrand, name: f.name.value.trim() || null, active: true }); toast(error ? 'Could not add' : 'Editor added'); if (!error) this.load(); };
+      $$('[data-edon]').forEach(x => x.onchange = async () => { const { error } = await sb.from('aspeto_editors').update({ active: x.checked }).eq('email', x.dataset.edon).eq('brand', CFG.adminBrand); toast(error ? 'Could not save' : x.checked ? 'Access on' : 'Access off'); });
       return;
     }
     if (this.tab === 'clients') {
       const groups = {}; this.clist.filter(c => c.company && c.plan !== 'monthly').forEach(c => { const k = c.company.trim().toLowerCase(); (groups[k] = groups[k] || []).push(c); });
       const hot = Object.values(groups).filter(g => g.length >= 3);
       const alert = hot.length ? `<div class="note" style="margin-bottom:12px;background:#FFF4DE;border-color:#F1DE9B"><b>Go to the director:</b> ${hot.map(g => `${esc(g[0].company)} has ${g.length} consultants paying separately`).join(' · ')}</div>` : '';
-      el.innerHTML = alert + `<table class="cl"><tr><th>Client</th><th>Contact</th><th>Jobs</th><th>Plan</th><th>Style</th></tr>${this.clist.map(c => `<tr><td><b>${esc(c.company || c.name || '—')}</b><div class="small">${esc(c.name || '')}${c.credits ? ` · ${c.credits} free` : ''}${c.referred_by ? ' · referred' : ''}</div></td><td>${esc(c.email)}<div class="small">${esc(c.whatsapp || '')}</div></td><td>${this.cars.filter(x => x.client_id === c.id).length}</td><td><select data-plan="${c.id}"><option value="pack" ${c.plan === 'pack' ? 'selected' : ''}>Pay per job</option><option value="monthly" ${c.plan === 'monthly' ? 'selected' : ''}>Monthly plan</option></select> <input type="number" min="1" max="1000" value="${c.quota || 20}" data-quota="${c.id}" style="width:64px" title="Jobs per month"> /mo${CFG.adminBrand === 'aspeto' && c.plan === 'monthly' ? `<div class="small" data-slinfo="c:${c.id}">…</div><button class="btn sec sm" data-sladd="c:${c.id}">+ extra this month</button>` : ''}</td><td><textarea data-style="${c.id}" rows="2" maxlength="500" placeholder="Saved style: tone, sky, logo…" style="width:100%;min-width:180px">${esc(c.style || '')}</textarea></td></tr>`).join('')}</table>`;
+      el.innerHTML = alert + `<table class="cl"><tr><th>Client</th><th>Contact</th><th>Jobs</th><th>Plan</th><th>Style</th></tr>${this.clist.map(c => `<tr><td><b>${esc(c.company || c.name || '—')}</b><div class="small">${esc(c.name || '')}${c.credits ? ` · ${c.credits} free` : ''}${c.referred_by ? ' · referred' : ''}</div></td><td>${esc(c.email)}<div class="small">${esc(c.whatsapp || '')}</div></td><td>${this.cars.filter(x => x.client_id === c.id).length}</td><td><select data-plan="${c.id}"><option value="pack" ${c.plan === 'pack' ? 'selected' : ''}>Pay per job</option><option value="monthly" ${c.plan === 'monthly' ? 'selected' : ''}>Monthly plan</option></select> <input type="number" min="1" max="1000" value="${c.quota || 20}" data-quota="${c.id}" style="width:64px" title="Jobs per month"> /mo${CFG.adminBrand && c.plan === 'monthly' ? `<div class="small" data-slinfo="c:${c.id}">…</div><button class="btn sec sm" data-sladd="c:${c.id}">+ extra this month</button>` : ''}</td><td><textarea data-style="${c.id}" rows="2" maxlength="500" placeholder="Saved style: tone, sky, logo…" style="width:100%;min-width:180px">${esc(c.style || '')}</textarea></td></tr>`).join('')}</table>`;
       $$('[data-plan]').forEach(s => s.onchange = async () => { const { error } = await sb.from('glossd_clients').update({ plan: s.value }).eq('id', s.dataset.plan); toast(error ? 'Could not save' : 'Plan updated'); });
       AdminSlots.fill();
       $$('[data-quota]').forEach(s => s.onchange = async () => { const { error } = await sb.from('glossd_clients').update({ quota: +s.value }).eq('id', s.dataset.quota); toast(error ? 'Could not save' : 'Monthly jobs updated'); });
@@ -665,11 +673,11 @@ const Admin = {
     el.innerHTML = list.map(c => { const cl = this.clients[c.client_id] || {}; const d = due(c), left = (d - Date.now()) / 3600e3;
       return `<article class="card ad-car" data-id="${c.id}"><div class="h"><div><h3>${c.brand === 'aspeto' ? '<span class="due" style="background:#E4EFE9;color:#02332C;margin-right:8px">Aspeto</span>' : ''}${esc(c.title)}</h3><div class="cl">${c.agency_id ? `<b>${esc(this.agName[c.agency_id] || 'Agency')}</b> · ` : ''}${esc(cl.company || cl.name || cl.email || '')} · ${esc(cl.email || '')}${cl.whatsapp ? ' · ' + esc(cl.whatsapp) : ''} · ${c.agency_id ? 'Agency plan' : cl.plan === 'monthly' ? 'Monthly plan' : c.options && c.options.free_credit ? 'Free credit' : 'Pay per job'}</div></div>
       ${c.status === 'ready' ? `<span class="due" style="background:#E7F6EE;color:#0B6B3D">Delivered ${fmt(c.ready_at)}</span>` : c.status === 'awaiting_payment' ? '<span class="due" style="background:#FFF4DE;color:#8A5A00">Check Stripe for payment</span>' : `<span class="due ${left < 6 ? 'late' : ''}">${left > 0 ? 'Due in ' + Math.floor(left) + 'h' : 'Late by ' + Math.ceil(-left) + 'h'} · ${fmt(d)}</span>`}</div>
-      <div class="small">${c.brand === 'aspeto' ? `Services: <b>${esc((c.options.services || []).join(', ') || 'enhance')}</b> · Type: <b>${esc(c.options.kind || '-')}</b>${c.options.extra_photos ? ` · <b>+${c.options.extra_photos * 10} extra photos</b>${c.options.addons_paid || !c.paid ? '' : ' (waiting for payment)'}` : ''}` : `Plate: <b>${{ keep: 'keep as is', blur: 'blur it', logo: 'dealer logo on plate' }[c.plate]}</b>`} · ${c.photos_in} photos in · ${c.photos_out} studio photos out</div>
+      <div class="small">${c.brand === 'aspeto' ? `Services: <b>${esc((c.options.services || []).join(', ') || 'enhance')}</b> · Type: <b>${esc(c.options.kind || '-')}</b>${c.options.extra_photos ? ` · <b>+${c.options.extra_photos * 10} extra photos</b>${c.options.addons_paid || !c.paid ? '' : ' (waiting for payment)'}` : ''}` : `Plate: <b>${{ keep: 'keep as is', blur: 'blur it', logo: 'dealer logo on plate' }[c.plate]}</b>${c.options && c.options.extra_photos ? ` · <b>+${c.options.extra_photos * 8} extra photos</b>${c.options.addons_paid || !c.paid ? '' : ' (waiting for payment)'}` : ''}`} · ${c.photos_in} photos in · ${c.photos_out} studio photos out</div>
       ${c.notes ? `<div class="note">${esc(c.notes)}</div>` : ''}
       ${(this.styles && this.styles[c.id]) || cl.style ? `<div class="note" style="background:#EEF6F2;border-color:#CFE3DA"><b>Style:</b> ${esc((this.styles && this.styles[c.id]) || cl.style)}</div>` : ''}
       ${c.editor_email && !this.editor ? `<div class="small">Editor: <b>${esc(c.editor_email)}</b></div>` : ''}
-      ${c.brand === 'aspeto' && c.status !== 'ready' ? `<div class="qa"><div class="lbl">Quality check before delivery</div>${QA.map((q, i) => `<label><input type="checkbox" data-qa="${i}"> ${q}</label>`).join('')}</div>` : ''}
+      ${SEE(c) && c.status !== 'ready' ? `<div class="qa"><div class="lbl">Quality check before delivery</div>${(c.brand === 'glossd' ? QA_G : QA).map((q, i) => `<label><input type="checkbox" data-qa="${i}"> ${q}</label>`).join('')}</div>` : ''}
       <div class="lbl">Client photos</div><div class="grid" data-in></div>
       <div class="lbl">Studio photos</div><div class="grid" data-out><span class="small">None yet</span></div>
       <div class="acts">
@@ -677,14 +685,14 @@ const Admin = {
         <label class="btn pri sm">${ICON.plus} Upload ${c.brand === 'aspeto' ? 'edited' : 'studio'} photos<input type="file" accept="image/*" multiple hidden data-upload></label>
         ${c.brand === 'aspeto' ? `<label class="btn sec sm" title="Adds a small 'Decoração virtual' label to the photos you upload next"><input type="checkbox" data-vlabel style="accent-color:#02332C"> Label as virtual staging</label>` : ''}
         ${c.status !== 'ready' && !this.editor ? `<a class="btn sec sm" target="_blank" rel="noopener" href="${reshootLink(c, cl)}">Ask for a new photo</a>` : ''}
-        ${c.brand === 'aspeto' && c.status === 'awaiting_payment' ? `<label class="btn sec sm" title="Adds a watermark and shows it to the client before they pay">Upload preview<input type="file" accept="image/*" hidden data-preview></label>` : ''}
+        ${SEE(c) && c.status === 'awaiting_payment' ? `<label class="btn sec sm" title="Adds a watermark and shows it to the client before they pay">Upload preview<input type="file" accept="image/*" hidden data-preview></label>` : ''}
         ${!this.editor && c.status === 'awaiting_payment' ? '<button class="btn sec sm" data-st="received">Mark paid</button>' : ''}
-        ${!this.editor && c.brand === 'aspeto' && !c.paid && c.status !== 'awaiting_payment' ? '<button class="btn sec sm" data-paid>Mark paid</button>' : ''}
-        ${!this.editor && c.brand === 'aspeto' && !c.paid ? '<span class="due" style="background:#FFF4DE;color:#8A5A00">Unpaid · client sees watermarked previews</span>' : ''}
+        ${!this.editor && SEE(c) && !c.paid && c.status !== 'awaiting_payment' ? '<button class="btn sec sm" data-paid>Mark paid</button>' : ''}
+        ${!this.editor && SEE(c) && !c.paid ? '<span class="due" style="background:#FFF4DE;color:#8A5A00">Unpaid · client sees watermarked previews</span>' : ''}
         ${c.status === 'received' ? `<button class="btn sec sm" data-st="in_studio">${this.editor ? 'Start editing' : 'Mark in studio'}</button>` : ''}
-        ${c.status !== 'ready' ? `<button class="btn ok sm" data-st="ready"${c.brand === 'aspeto' ? ' disabled data-needqa' : ''}>${this.editor ? 'Deliver' : 'Mark ready'}</button>` : ''}
-        ${this.editor ? '' : `${cl.whatsapp ? `<a class="btn sec sm" target="_blank" rel="noopener" href="https://wa.me/${cl.whatsapp.replace(/\D/g, '')}?text=${encodeURIComponent(c.brand === 'aspeto' ? (c.paid ? `Olá ${(cl.name || '').split(' ')[0]}, as fotos do imóvel "${c.title}" estão prontas. Pode descarregá-las aqui: ${CFG.aspetoApp}` : `Olá ${(cl.name || '').split(' ')[0]}, as fotos do imóvel "${c.title}" estão prontas! Veja como ficaram na sua área de cliente e pague para as descarregar: ${CFG.aspetoApp}`) : `Hi ${(cl.name || '').split(' ')[0]}, your studio photos of the ${c.title} are ready. Download them here: ${CFG.site}app/`)}">${ICON.wa} Tell client</a>` : ''}
-        <a class="btn sec sm" href="mailto:${esc(cl.email)}?subject=${encodeURIComponent(c.brand === 'aspeto' ? 'As fotos do seu imóvel estão prontas · Aspeto Growth' : 'Your studio photos are ready · Glossd')}&body=${encodeURIComponent(c.brand === 'aspeto' ? `Olá ${(cl.name || '').split(' ')[0]},\n\nAs fotos do imóvel "${c.title}" estão prontas. ${c.paid ? 'Pode descarregá-las aqui' : 'Veja como ficaram e pague para as descarregar'}: ${CFG.aspetoApp}\n\nAspeto Growth` : `Hi ${(cl.name || '').split(' ')[0]},\n\nThe studio photos of your ${c.title} are ready. Download them here: ${CFG.site}app/\n\nGlossd`)}">Email client</a>
+        ${c.status !== 'ready' ? `<button class="btn ok sm" data-st="ready"${SEE(c) ? ' disabled data-needqa' : ''}>${this.editor ? 'Deliver' : 'Mark ready'}</button>` : ''}
+        ${this.editor ? '' : `${cl.whatsapp ? `<a class="btn sec sm" target="_blank" rel="noopener" href="https://wa.me/${cl.whatsapp.replace(/\D/g, '')}?text=${encodeURIComponent(c.brand === 'aspeto' ? (c.paid ? `Olá ${(cl.name || '').split(' ')[0]}, as fotos do imóvel "${c.title}" estão prontas. Pode descarregá-las aqui: ${CFG.aspetoApp}` : `Olá ${(cl.name || '').split(' ')[0]}, as fotos do imóvel "${c.title}" estão prontas! Veja como ficaram na sua área de cliente e pague para as descarregar: ${CFG.aspetoApp}`) : (c.paid ? `Hi ${(cl.name || '').split(' ')[0]}, your studio photos of the ${c.title} are ready. Download them here: ${CFG.site}app/` : `Hi ${(cl.name || '').split(' ')[0]}, your studio photos of the ${c.title} are ready! See them in your account and pay to download: ${CFG.site}app/`))}">${ICON.wa} Tell client</a>` : ''}
+        <a class="btn sec sm" href="mailto:${esc(cl.email)}?subject=${encodeURIComponent(c.brand === 'aspeto' ? 'As fotos do seu imóvel estão prontas · Aspeto Growth' : 'Your studio photos are ready · Glossd')}&body=${encodeURIComponent(c.brand === 'aspeto' ? `Olá ${(cl.name || '').split(' ')[0]},\n\nAs fotos do imóvel "${c.title}" estão prontas. ${c.paid ? 'Pode descarregá-las aqui' : 'Veja como ficaram e pague para as descarregar'}: ${CFG.aspetoApp}\n\nAspeto Growth` : `Hi ${(cl.name || '').split(' ')[0]},\n\nThe studio photos of your ${c.title} are ready. ${c.paid ? 'Download them here' : 'See them and pay to download'}: ${CFG.site}app/\n\nGlossd`)}">Email client</a>
 `}
       </div></article>`; }).join('');
     for (const c of list) {
@@ -712,10 +720,10 @@ const Admin = {
     el.addEventListener('change', async e => {
       const pv = e.target.closest('[data-preview]');
       if (pv) { const x = ctx(pv); const f = pv.files[0]; if (!x || !f) return; toast('Uploading preview…');
-        const blob = await watermark(f); const { error } = await sb.storage.from(B).upload(`${x.base}/preview/preview-01.jpg`, blob, { contentType: 'image/jpeg', upsert: true });
+        const blob = await watermark(f, x.c.brand); const { error } = await sb.storage.from(B).upload(`${x.base}/preview/preview-01.jpg`, blob, { contentType: 'image/jpeg', upsert: true });
         if (error) { toast('Could not upload'); return; }
         const cl = this.clients[x.c.client_id] || {}; toast('Preview ready for the client');
-        if (cl.whatsapp) window.open(`https://wa.me/${cl.whatsapp.replace(/\D/g, '')}?text=${encodeURIComponent(`Olá ${(cl.name || '').split(' ')[0]}, já editámos uma foto do imóvel "${x.c.title}" para ver como fica. Está na sua área de cliente: ${CFG.aspetoApp}`)}`, '_blank');
+        if (cl.whatsapp) window.open(`https://wa.me/${cl.whatsapp.replace(/\D/g, '')}?text=${encodeURIComponent(x.c.brand === 'glossd' ? `Hi ${(cl.name || '').split(' ')[0]}, we edited one photo of your ${x.c.title} so you can see the result. It's in your account: ${CFG.site}app/` : `Olá ${(cl.name || '').split(' ')[0]}, já editámos uma foto do imóvel "${x.c.title}" para ver como fica. Está na sua área de cliente: ${CFG.aspetoApp}`)}`, '_blank');
         this.load(); return; }
       const q = e.target.closest('[data-qa]');
       if (q) { const card = q.closest('.ad-car'); const all = $$('[data-qa]', card).every(i => i.checked); const b = card.querySelector('[data-needqa]'); if (b) b.disabled = !all; return; }
@@ -726,7 +734,7 @@ const Admin = {
       for (const raw of fs) { n++; const fl = addLabel ? await virtualLabel(raw) : raw;
         const ext = addLabel ? 'jpg' : (((raw.name.split('.').pop() || 'jpg').toLowerCase()).replace(/[^a-z0-9]/g, '') || 'jpg');
         const { error } = await sb.storage.from(B).upload(`${x.base}/out/${x.c.brand === 'aspeto' ? 'foto' : 'studio'}-${String(n).padStart(2, '0')}${addLabel ? '-staging' : ''}.${ext}`, fl, { contentType: addLabel ? 'image/jpeg' : (raw.type || 'image/jpeg'), upsert: true }); if (!error) ok++;
-        if (x.c.brand === 'aspeto' && !x.c.paid) { const wm = await watermark(fl); await sb.storage.from(B).upload(`${x.base}/preview/preview-${String(n).padStart(2, '0')}.jpg`, wm, { contentType: 'image/jpeg', upsert: true }); } }
+        if (SEE(x.c) && !x.c.paid) { const wm = await watermark(fl, x.c.brand); await sb.storage.from(B).upload(`${x.base}/preview/preview-${String(n).padStart(2, '0')}.jpg`, wm, { contentType: 'image/jpeg', upsert: true }); } }
       if (this.editor) await sb.rpc('aspeto_editor_update', { p_id: x.c.id, p_status: null, p_photos_out: n });
       else await sb.from('glossd_cars').update({ photos_out: n, status: x.c.status === 'received' ? 'in_studio' : x.c.status }).eq('id', x.c.id);
       toast(ok === fs.length ? 'Studio photos uploaded' : `${fs.length - ok} upload(s) failed`); this.load();
@@ -734,6 +742,9 @@ const Admin = {
   },
 };
 
+const SEE = c => c.brand === 'aspeto' || c.brand === 'glossd';
+const PACKN = c => c.brand === 'glossd' ? 8 : 10;
+const QA_G = ['Car unchanged: paint, body, wheels and any damage as in the original', 'Plate handled as the client asked', 'Clean background, natural reflections and shadows', 'Straight lines, true colours, no artefacts'];
 const QA = ['Walls, floor, windows and view match the original', 'No defect hidden (damp, cracks, wear)', 'Virtual staging carries the label', 'Straight lines, natural colours, no artefacts'];
 function reshootLink(c, cl) {
   const first = (cl.name || '').split(' ')[0];
@@ -742,15 +753,16 @@ function reshootLink(c, cl) {
     : `Hi ${first}, we got the photos of your ${c.title}. To get a perfect result, could you retake the [angle] photo? Daylight, whole car in frame, phone at headlight height. Thanks!`;
   return cl.whatsapp ? `https://wa.me/${cl.whatsapp.replace(/\D/g, '')}?text=${encodeURIComponent(txt)}` : `mailto:${cl.email}?subject=${encodeURIComponent(c.brand === 'aspeto' ? 'Uma foto nova, por favor' : 'One more photo, please')}&body=${encodeURIComponent(txt)}`;
 }
-function watermark(file) {
+function watermark(file, brand) {
+  const WM = brand === 'glossd' ? 'GLOSSD · PREVIEW' : 'ASPETO GROWTH · PRÉ-VISUALIZAÇÃO', WS = brand === 'glossd' ? 'rgba(10,10,10,.35)' : 'rgba(2,51,44,.35)';
   return new Promise(res => {
     const img = new Image();
     img.onload = () => {
       const M = 1600, r = Math.min(1, M / Math.max(img.width, img.height));
       const c = document.createElement('canvas'); c.width = Math.round(img.width * r); c.height = Math.round(img.height * r); const g = c.getContext('2d'); g.drawImage(img, 0, 0, c.width, c.height);
       const fs = Math.round(c.width / 18); g.save(); g.translate(c.width / 2, c.height / 2); g.rotate(-Math.PI / 9);
-      g.font = `800 ${fs}px Montserrat, Arial, sans-serif`; g.textAlign = 'center'; g.fillStyle = 'rgba(255,255,255,.45)'; g.strokeStyle = 'rgba(2,51,44,.35)'; g.lineWidth = 2;
-      for (let y = -c.height; y <= c.height; y += fs * 3) { g.strokeText('ASPETO GROWTH · PRÉ-VISUALIZAÇÃO', 0, y); g.fillText('ASPETO GROWTH · PRÉ-VISUALIZAÇÃO', 0, y); }
+      g.font = `800 ${fs}px Montserrat, Arial, sans-serif`; g.textAlign = 'center'; g.fillStyle = 'rgba(255,255,255,.45)'; g.strokeStyle = WS; g.lineWidth = 2;
+      for (let y = -c.height; y <= c.height; y += fs * 3) { g.strokeText(WM, 0, y); g.fillText(WM, 0, y); }
       g.restore(); c.toBlob(b => res(b || file), 'image/jpeg', .85);
     };
     img.onerror = () => res(file); img.src = URL.createObjectURL(file);

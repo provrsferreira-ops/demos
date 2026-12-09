@@ -3,7 +3,7 @@
 <link rel="icon" href="/demos/glossd/img/favicon.png"><link rel="apple-touch-icon" href="/demos/glossd/img/glossd-icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Syncopate:wght@400;700&family=Manrope:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/demos/glossd/assets/css/app.css?v=1796839636"></head>
+<link rel="stylesheet" href="/demos/glossd/assets/css/app.css?v=1796857244"></head>
 <body data-mode="client"><header class="top"><div class="in"><a href="/demos/glossd/"><img src="/demos/glossd/img/glossd-white.png" alt="Glossd"></a><div class="who hide" id="who"><span class="e">Signed in as <b id="whoEmail"></b></span><button class="btn ghost sm" id="logout">Log out</button></div></div></header>
 <section id="auth" class="auth hide"><div class="art"><img src="/demos/glossd/img/frente34.jpg" alt=""><div class="t"><span class="lbl">Client area</span><h1>Your cars, in the studio.</h1><p>Take the photos with your phone or upload them from your computer. Get studio photos back within 48 hours, all in one place.</p>
 <div class="pts"><div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Shoot right in the browser, guided angle by angle</div><div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Studio photos within 48 hours</div><div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>Same car, same plate, nothing changed</div><div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg>Every car and every photo saved here</div></div></div></div>
@@ -12,7 +12,9 @@
 <div id="authMsg" class="hide"></div>
 <form id="authForm">
 <div class="f" data-up><label>Your name</label><input name="name" autocomplete="name"></div>
-<div class="f" data-up><label>I am</label><div class="seg"><label><input type="radio" name="who" value="dealer" checked> A car dealer</label><label><input type="radio" name="who" value="private"> Selling my own car</label></div></div>
+<div class="f" data-up><label>I am</label><div class="seg"><label><input type="radio" name="who" value="dealer" checked> A salesperson or dealer</label><label><input type="radio" name="who" value="director"> A dealership owner or manager</label><label><input type="radio" name="who" value="private"> Selling my own car</label></div></div>
+<div class="f hide" data-up data-dir><label>Dealership name</label><input name="agency" maxlength="120" placeholder="e.g. Central Motors, Lisbon"><span class="small">Creates your team space. Invite your salespeople with a link and pay one plan for everyone.</span></div>
+<div class="msg ok hide" id="planNote"></div>
 <div class="row2" data-up><div class="f"><label>Showroom (optional)</label><input name="company" autocomplete="organization"></div><div class="f"><label>WhatsApp (optional)</label><input name="whatsapp" type="tel" autocomplete="tel" placeholder="+351…"></div></div>
 <div class="f"><label>Email</label><input name="email" type="email" required autocomplete="email"></div>
 <div class="f"><label>Password</label><input name="password" type="password" required minlength="8" autocomplete="current-password" placeholder="At least 8 characters"></div>
@@ -33,6 +35,62 @@
 <p class="small" style="text-align:center;margin-top:10px">Studio photos within 48 hours. Same car, same plate, nothing changed.</p></form>
 <div id="ncDone" class="done hide"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg></div><h2 id="ncDoneT" style="font-size:24px">In the studio.</h2><p class="small" id="ncDoneP" style="max-width:420px;margin:8px auto 20px;font-size:14px"></p><a class="btn pri lg hide" id="ncPay" href="#">Pay to start · €29</a> <button class="btn sec lg" id="ncClose" type="button">Done</button></div>
 </div></div>
-<script>window.GLOSSD_APP={url:'https://czpmrmyubbqofzcbmgdb.supabase.co',key:'sb_publishable_AdfnVFYozK79nudKomuxww_-924Ep-5',site:'https://provrsferreira-ops.github.io/demos/glossd/',aspetoApp:'https://provrsferreira-ops.github.io/demos/aspeto-growth/app/',stripe:'https://buy.stripe.com/4gMeVd6bgdOX8PJ3hCfw40a'};</script>
+<script>window.GLOSSD_APP={url:'https://czpmrmyubbqofzcbmgdb.supabase.co',key:'sb_publishable_AdfnVFYozK79nudKomuxww_-924Ep-5',site:'https://provrsferreira-ops.github.io/demos/glossd/',aspetoApp:'https://aspetogrowth.com/app/',stripe:'https://buy.stripe.com/4gMeVd6bgdOX8PJ3hCfw40a',stripe:'',brand:'glossd',checkoutFn:'glossd-checkout',team:true,dropzone:true,checkout:true,compactSheet:true,payToDownload:true,wa:'351917261141',windowDays:90,simple:true,levels:[{name:'Per car',icon:'',min:0,price:29,link:''}],slots:true,referral:false,photoPack:{price:9,n:8},meetLink:'https://wa.me/351917261141?text=' + encodeURIComponent('Hi Glossd, I run a dealership and have a question about the plans.'),plans:[{id:'stand',name:'Stand',month:199,year:1990,quota:10,agency:true,best:true},{id:'standpro',name:'Stand Pro',month:399,year:3990,quota:25,agency:true}],t:{
+  status: { uploading: 'Uploading', awaiting_payment: 'Awaiting payment', received: 'Received', in_studio: 'In the studio', ready: 'Ready' },
+  maxp: 12, item: 'car', items: 'cars', newItem: 'New car',
+  planMonthly: (u, q) => `<span class="pill gold">MONTHLY PLAN</span><div style="flex:1;min-width:200px"><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px"><b>${u} of ${q} cars this month</b><span class="small">Each car delivered in 48 hours</span></div><div class="bar"><i style="width:${Math.min(100, u / q * 100)}%"></i></div></div>`,
+  planPack: () => `<span class="pill">PER CAR</span><div style="flex:1;min-width:200px;font-size:14px"><b>€29 per car.</b> <span class="small">You pay after you see the result. More than 7 cars a month? A dealership plan costs less.</span></div>`,
+  emptyH: 'Send your first car', emptyP: 'Shoot the car with your phone, angle by angle, or pick the photos from your gallery or computer. Studio photos back within 48 hours.',
+  pay: 'Pay €29 and start', noPayLink: 'We will send you a payment link shortly.', download: 'Download photos',
+  paidToast: 'Payment received. Thank you!',
+  payAllH: (n, t) => `${n} car${n === 1 ? '' : 's'} to pay · €${t}`,
+  payAllP: q => (q.extra ? `Includes €${q.extra} of extra photos. ` : '') + 'Pay for everything at once and download the finished photos without the watermark.',
+  payAllBtn: t => `Pay €${t}`, payThis: t => `Pay and start · €${t}`,
+  addMore: 'Add more', addPhotos: 'Choose photos',
+  readyUnpaid: 'Ready · see it, then pay', payUnlock: t => `Pay €${t} and download`,
+  payLater: 'In the studio. When it is ready you see the result, and only then pay.',
+  previewReadyNote: 'Your studio photos are ready. See how they look and pay to download them all, without the watermark.',
+  unpaidLimit: 'You have 2 cars to pay for. Pay for them to send more.',
+  simpleH: p => `<b>€${p} per car</b>, paid only after you see the result.`, simpleP: 'Selling cars every month? A dealership plan brings it under €20 a car, for the whole team.',
+  plansConsultorH: 'Plans', plansAgencyH: 'Choose your dealership plan', monthly: 'Monthly', yearly: 'Yearly', twoFree: '2 months free',
+  recommended: 'Recommended', perMonth: '/month', perYear: '/year', planLine: (q, per) => `${q} cars a month · €${Number(per).toFixed(2)} per car`, choose: n => `Choose ${n}`,
+  meetQ: 'Rather talk first?', meetA: 'Message us on WhatsApp', toCheckout: 'Opening the payment…', planToast: 'Plan active! This month’s cars are ready to use.',
+  needAgency: 'Create your dealership team first.', payFail: 'Could not open the payment. Try again or message us.',
+  packOff: p => `More than 12 photos? +8 photos · €${p}`, packMore: p => `another +8 · €${p}`, packOn: (n, t) => `+${n * 8} photos included (€${t})`, packRemove: 'remove',
+  packKeep: 'Remove some photos before removing the extra.', packHint: (m, p) => `You reached ${m} photos. To send more, add +8 photos for €${p}.`,
+  payExtras: t => `Pay extras · €${t}`, extrasDoneT: 'Only the extras left to pay.', extrasDoneP: 'The car is saved. As soon as the extra photos are paid, it goes into the studio.',
+  locale: 'en-GB', slBase: n => `${n} in the plan`, slRoll: (n, m) => `+${n} carried over from ${m}`, slExtra: n => `+${n} extra bought`,
+  slUsed: (u, t) => `<b>${u} of ${t} cars</b> used this month`, slNote: (q, m) => `Cars you don’t use carry over to ${m} (up to ${q}).`,
+  slMoreH: 'Need more cars this month?', slMoreP: p => `€${p} per car · available right after payment`, slFullH: m => `You used all of ${m}’s cars`,
+  slBuy: 'Add more cars', slBuyN: (n, t) => `Add ${n} more · €${t}`, slAskOwner: 'Ask the dealership owner to add more cars this month.',
+  slWa: (n, m, t, a) => `Hi Glossd, I want to add ${n} more cars in ${m}${a ? ' for ' + a : ''} (€${t}).`,
+  slFullToast: m => `You used all of ${m}’s cars. Add more to keep sending.`,
+  slNewMonth: (m, t, r) => `New month: ${m} · ${t} cars available${r ? ` (${r} carried over)` : ''}`,
+  dropH: 'Drop the photos of one car here', dropP: 'Or click to choose them from your computer. Studio photos back within 48 hours, ready to list.',
+  autoTitle: n => `Car ${n}`,
+  previewBadge: 'Preview', previewNote: 'We edited one photo so you can see the result. Pay to unlock them all, without the watermark.',
+  mySpace: 'My cars', createTeam: 'Create dealership team', agencyNameQ: 'Dealership name:', consultant: 'Salesperson', director: 'owner',
+  joined: n => `You joined the ${n} team.`, badInvite: 'This invite is no longer valid.',
+  memberPaid: 'Cars you send in this space are paid by the dealership.', memberNoPlan: 'The dealership has no active plan yet. Cars sent here wait until it does.',
+  teamPlan: (u, q) => `<b>${u} of ${q} cars</b> used this month by the team`, teamNoPlan: 'Choose a plan below. As soon as it is paid, the team can start sending cars.',
+  left: 'cars left', activate: 'Activate dealership plan',
+  inviteH: 'Invite your salespeople', inviteP: 'Anyone who joins with this link sends cars paid by the dealership.', copy: 'Copy', copied: 'Link copied',
+  inviteMsg: (n, l) => `Hi! ${n} uses Glossd for our car photos. Join the team with this link: ${l}`,
+  team: 'Team', thisMonth: 'this month',
+  credits: n => `You have ${n} free car${n === 1 ? '' : 's'}. The next one you send is on us.`,
+  teamHint: 'Run a dealership?',
+  cancelJob: 'Sent by mistake · cancel', cancelQ: t => `Cancel "${t}"? Only do this if you sent it by mistake. Nothing is charged and, on a plan, the car slot comes back.`,
+  cancelled: 'Cancelled. Nothing is charged.', cancelLate: 'We already started editing this car, so it can’t be cancelled. Message us if something is wrong.',
+  cancelPaid: 'This car is already paid. Message us and we will sort it out.',
+  archive: 'Archive', unarchive: 'Show in the list again', archived: 'Archived. Still in "Show archived".', unarchived: 'Back in the list.',
+  showArch: n => `Show archived (${n})`, hideArch: 'Hide archived',
+  payLevel: p => `Pay €${p} and start`, askLink: p => `Ask for a payment link (€${p})`,
+  askLinkMsg: (c, lv) => `Hi Glossd, I sent the "${c.title}". Could you send me the €${lv.price} payment link?`,
+  count: (n, m) => `${n} of ${m} photos`, maxMsg: m => `Up to ${m} photos per car`,
+  doneT: p => p ? 'Photos received. Only the payment left.' : 'Received. It is in the studio.',
+  doneP: (p, n, d) => p ? `We have your ${n} photos. As soon as the payment goes through, the car goes into the studio and is ready within 48 hours.` : `We have your ${n} photos. By ${d} you see the result here, and you only pay if you want to download them.`,
+}};</script><script>(function(){var f=document.getElementById('authForm');if(!f)return;var d=f.querySelector('[data-dir]');f.querySelectorAll('[name=who]').forEach(function(r){r.addEventListener('change',function(){d.classList.toggle('hide',f.who.value!=='director')})});
+var q=new URLSearchParams(location.search),pl=q.get('plan');if(pl==='stand'||pl==='standpro'){try{localStorage.setItem('aspeto_plan',JSON.stringify({plan:pl,interval:q.get('cycle')==='year'?'year':'month'}))}catch(e){}
+f.who.value='director';d.classList.remove('hide');var n=document.getElementById('planNote');if(n){n.textContent='You picked the '+(pl==='stand'?'Stand':'Stand Pro')+' plan ('+(q.get('cycle')==='year'?'yearly':'monthly')+'). Create your account and you go straight to payment.';n.classList.remove('hide')}}})();</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
-<script src="/demos/glossd/assets/js/app.js?v=1796839636"></script></body></html>
+<script src="/demos/glossd/assets/js/app.js?v=1796857244"></script></body></html>
