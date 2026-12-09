@@ -251,3 +251,4 @@ details.more[open] summary{margin-bottom:12px}
 .pk-on{color:#02332C;font-weight:600}
 .simple>p{margin:0 0 2px;font-size:15px}
 .simple>p .small{display:block;margin-top:2px}
+.is-editor #pushBtn{display:none}
